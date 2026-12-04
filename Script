@@ -121,20 +121,16 @@ for i, item in ipairs(ITEMS) do
 	end)
 end
 
--- Точная работа напрямую с PlayerGui.Collection.Frame
-local function spawnInExactCollection(item)
+-- Заполняем любой первый свободный слот прямо внутри Collection.Frame
+local function spawnInCollection(item)
 	local colGui = playerGui:FindFirstChild("Collection")
 	local mainFrame = colGui and colGui:FindFirstChild("Frame")
-	if not mainFrame then
-		status.Text = "Нет PlayerGui.Collection!"
+	if not mainFrame or not colGui.Enabled then
+		status.Text = "Открой окно Collection!"
 		return false
 	end
 
-	-- Ищем сетку слотов внутри Collection.Frame
 	local gridContainer = nil
-	local vineTemplate = nil
-	local emptySlot = nil
-
 	for _, obj in ipairs(mainFrame:GetDescendants()) do
 		if obj:IsA("UIGridLayout") and obj.Parent then
 			gridContainer = obj.Parent
@@ -143,64 +139,69 @@ local function spawnInExactCollection(item)
 	end
 
 	if not gridContainer then
-		status.Text = "Открой окно Collection!"
+		status.Text = "Сетка не найдена!"
 		return false
 	end
 
-	-- Находим заполненный слот (VINE) и первый пустой слот
+	-- Ищем любой ещё не занятый нами слот внутри сетки
+	local targetSlot = nil
 	for _, slot in ipairs(gridContainer:GetChildren()) do
-		if slot:IsA("GuiObject") and slot.Visible then
-			local hasViewport = slot:FindFirstChildWhichIsA("ViewportFrame", true)
-			local hasImage = slot:FindFirstChildWhichIsA("ImageLabel", true)
-			local lbl = slot:FindFirstChildWhichIsA("TextLabel", true)
-
-			if (hasViewport or (hasImage and hasImage.Image ~= "" and not hasImage.Image:find("plus"))) and lbl and #lbl.Text > 1 then
-				vineTemplate = slot
-			elseif not emptySlot then
-				emptySlot = slot
-			end
+		if slot:IsA("GuiObject") and not slot:GetAttribute("DimaFilled") then
+			targetSlot = slot
+			break
 		end
 	end
 
-	-- Обновляем рейтинг сверху в HeaderFrame
+	-- Обновляем звёздный рейтинг сверху
 	local header = mainFrame:FindFirstChild("HeaderFrame")
 	if header then
 		for _, lbl in ipairs(header:GetDescendants()) do
 			if lbl:IsA("TextLabel") then
 				local num = tonumber((lbl.Text:gsub(",", "")))
-				if num and num >= 10 then
+				if num and num >= 0 then
 					lbl.Text = tostring(num + 20000)
 				end
 			end
 		end
 	end
 
-	if vineTemplate then
-		local newCard = vineTemplate:Clone()
-		newCard.Name = item.name
-		for _, d in ipairs(newCard:GetDescendants()) do
-			if d:IsA("TextLabel") and #d.Text > 1 then
-				d.Text = item.tag
-				d.TextColor3 = item.color
-			elseif d:IsA("UIStroke") then
-				d.Color = item.color
-			elseif d:IsA("ImageLabel") then
-				d.ImageColor3 = item.color
-			elseif d:IsA("ViewportFrame") then
-				d.Ambient = item.color
-				d.LightColor = item.color
+	if targetSlot then
+		targetSlot:SetAttribute("DimaFilled", true)
+		for _, child in ipairs(targetSlot:GetChildren()) do
+			if child:IsA("GuiObject") then
+				child.Visible = false
 			end
 		end
 
-		if emptySlot then
-			newCard.LayoutOrder = emptySlot.LayoutOrder
-			emptySlot:Destroy()
-		end
-		newCard.Parent = gridContainer
+		targetSlot.BackgroundColor3 = Color3.fromRGB(42, 24, 36)
+		targetSlot.BackgroundTransparency = 0
+		local stroke = targetSlot:FindFirstChildOfClass("UIStroke") or Instance.new("UIStroke", targetSlot)
+		stroke.Color = item.color
+		stroke.Thickness = 2
+
+		local titleLbl = Instance.new("TextLabel", targetSlot)
+		titleLbl.Size = UDim2.new(0.9, 0, 0.5, 0)
+		titleLbl.Position = UDim2.new(0.05, 0, 0.1, 0)
+		titleLbl.BackgroundTransparency = 1
+		titleLbl.Text = item.name
+		titleLbl.TextColor3 = Color3.new(1, 1, 1)
+		titleLbl.Font = Enum.Font.SourceSansBold
+		titleLbl.TextWrapped = true
+		titleLbl.TextScaled = true
+
+		local tagLbl = Instance.new("TextLabel", targetSlot)
+		tagLbl.Size = UDim2.new(0.9, 0, 0.28, 0)
+		tagLbl.Position = UDim2.new(0.05, 0, 0.66, 0)
+		tagLbl.BackgroundColor3 = Color3.fromRGB(18, 18, 24)
+		tagLbl.Text = item.tag
+		tagLbl.TextColor3 = item.color
+		tagLbl.Font = Enum.Font.SourceSansBold
+		tagLbl.TextScaled = true
+
 		status.Text = "OK: " .. item.name
 		return true
 	else
-		status.Text = "Слот VINE не виден!"
+		status.Text = "Все слоты заполнены!"
 		return false
 	end
 end
@@ -218,13 +219,13 @@ local function btn(t, y, c)
 	return b
 end
 
-btn("Spawn Item (В Collection)", 224, Color3.fromRGB(0, 145, 100)).MouseButton1Click:Connect(function()
-	spawnInExactCollection(selected)
+btn("Spawn Item (В слот)", 224, Color3.fromRGB(0, 145, 100)).MouseButton1Click:Connect(function()
+	spawnInCollection(selected)
 end)
 
-btn("Spawn All (Все в Collection)", 254, Color3.fromRGB(65, 95, 200)).MouseButton1Click:Connect(function()
+btn("Spawn All (Заполнить все)", 254, Color3.fromRGB(65, 95, 200)).MouseButton1Click:Connect(function()
 	for _, w in ipairs(ITEMS) do
-		if not spawnInExactCollection(w) then break end
+		if not spawnInCollection(w) then break end
 		task.wait(0.05)
 	end
 end)
