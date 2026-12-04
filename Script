@@ -1,111 +1,293 @@
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
+local Lighting = game:GetService("Lighting")
+local CoreGui = game:GetService("CoreGui")
 
--- Демо работает только при тестировании в Roblox Studio.
-if not RunService:IsStudio() then return end
+local player = Players.LocalPlayer
+local camera = workspace.CurrentCamera
 
-local items = {
-    "Willow Gun Red",
-    "Willow Gun Purple",
-    "Willow Gun Green",
-    "AndroidRevolverPurple",
-    "AndroidRevolverGreen",
-    "Strife Gun White Gold",
-}
+-- 1. Безопасный выбор контейнера для интерфейса (работает в Arceus X)
+local function getGuiParent()
+	if typeof(gethui) == "function" then
+		local ok, res = pcall(gethui)
+		if ok and res then return res end
+	end
+	local okCore = pcall(function()
+		local t = Instance.new("ScreenGui")
+		t.Parent = CoreGui
+		t:Destroy()
+	end)
+	if okCore then return CoreGui end
+	return player:WaitForChild("PlayerGui")
+end
 
-local collection = {"Vine"}
-local owned = {Vine = true}
-local selected = items[1]
-local stars = 10
-local coolingDown = false
+local guiParent = getGuiParent()
+
+local old = guiParent:FindFirstChild("NikitaMenu")
+if old then old:Destroy() end
 
 local gui = Instance.new("ScreenGui")
-gui.Name = "DemoSpawner"
+gui.Name = "NikitaMenu"
 gui.ResetOnSpawn = false
-gui.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
+gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+gui.DisplayOrder = 999999
+gui.Parent = guiParent
 
-local panel = Instance.new("Frame")
-panel.AnchorPoint = Vector2.new(0.5, 0.5)
-panel.Position = UDim2.fromScale(0.5, 0.5)
-panel.Size = UDim2.new(0.92, 0, 0, 320)
-panel.BackgroundColor3 = Color3.fromRGB(23, 28, 42)
-panel.Parent = gui
+-- 2. Главное окно строго по центру экрана (AnchorPoint 0.5, 0.5)
+local FULL_HEIGHT = 430
+local frame = Instance.new("Frame")
+frame.Size = UDim2.new(0, 230, 0, FULL_HEIGHT)
+frame.AnchorPoint = Vector2.new(0.5, 0.5)
+frame.Position = UDim2.new(0.5, 0, 0.5, 0)
+frame.BackgroundColor3 = Color3.fromRGB(25, 25, 32)
+frame.BorderSizePixel = 0
+frame.ClipsDescendants = true
+frame.Parent = gui
 
-local limit = Instance.new("UISizeConstraint")
-limit.MaxSize = Vector2.new(360, 320)
-limit.Parent = panel
+local corner = Instance.new("UICorner")
+corner.CornerRadius = UDim.new(0, 10)
+corner.Parent = frame
 
-local function row(className, text, y, height)
-    local widget = Instance.new(className)
-    widget.Position = UDim2.fromOffset(12, y)
-    widget.Size = UDim2.new(1, -24, 0, height)
-    widget.BackgroundColor3 = Color3.fromRGB(47, 59, 85)
-    widget.BackgroundTransparency = className == "TextLabel" and 1 or 0
-    widget.BorderSizePixel = 0
-    widget.TextColor3 = Color3.fromRGB(245, 247, 255)
-    widget.TextSize = 15
-    widget.Text = text
-    widget.Parent = panel
-    return widget
-end
+-- Заголовок (за него можно таскать окно пальцем)
+local title = Instance.new("TextLabel")
+title.Size = UDim2.new(1, 0, 0, 32)
+title.BackgroundColor3 = Color3.fromRGB(18, 18, 24)
+title.Text = "  Меню управления"
+title.TextColor3 = Color3.fromRGB(255, 255, 255)
+title.TextXAlignment = Enum.TextXAlignment.Left
+title.Font = Enum.Font.GothamBold
+title.TextSize = 13
+title.Active = true
+title.Parent = frame
 
-row("TextLabel", "Collection Spawner · Демо", 8, 26)
-local picker = row("TextButton", "Item to Spawn: " .. selected .. " ▾", 40, 34)
-local spawn = row("TextButton", "Spawn Item", 82, 34)
-local status = row("TextLabel", "", 118, 26)
-local list = row("TextLabel", "", 146, 162)
-list.TextYAlignment = Enum.TextYAlignment.Top
-
-local options = {}
-local function showPicker(open)
-    spawn.Visible = not open
-    status.Visible = not open
-    list.Visible = not open
-    for _, button in ipairs(options) do
-        button.Visible = open
-    end
-end
-
-local function refresh()
-    list.Text = ("Collection — %d предметов / %d ★\n%s")
-        :format(#collection, stars, table.concat(collection, "\n"))
-end
-
-for index, item in ipairs(items) do
-    local button = row("TextButton", item, 82 + (index - 1) * 36, 32)
-    options[index] = button
-    button.Activated:Connect(function()
-        selected = item
-        picker.Text = "Item to Spawn: " .. item .. " ▾"
-        showPicker(false)
-    end)
-end
-
-picker.Activated:Connect(function()
-    showPicker(spawn.Visible)
+-- Плавное перетаскивание пальцем и мышкой
+local dragging, dragStart, startPos
+title.InputBegan:Connect(function(input)
+	if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+		dragging = true
+		dragStart = input.Position
+		startPos = frame.Position
+	end
 end)
 
-spawn.Activated:Connect(function()
-    if coolingDown then return end
-    if owned[selected] then
-        status.Text = "Этот предмет уже в коллекции"
-        return
-    end
-
-    coolingDown = true
-    owned[selected] = true
-    table.insert(collection, selected)
-    stars += 20000
-    status.Text = "Добавлено: " .. selected
-    refresh()
-
-    for seconds = 4, 1, -1 do
-        spawn.Text = ("Подожди %d с"):format(seconds)
-        task.wait(1)
-    end
-    spawn.Text = "Spawn Item"
-    coolingDown = false
+UserInputService.InputChanged:Connect(function(input)
+	if dragging and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
+		local delta = input.Position - dragStart
+		frame.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + delta.X, startPos.Y.Scale, startPos.Y.Offset + delta.Y)
+	end
 end)
 
-showPicker(false)
-refresh()
+UserInputService.InputEnded:Connect(function(input)
+	if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+		dragging = false
+	end
+end)
+
+-- Кнопка сворачивания
+local minBtn = Instance.new("TextButton")
+minBtn.Size = UDim2.new(0, 28, 0, 24)
+minBtn.Position = UDim2.new(1, -32, 0, 4)
+minBtn.BackgroundColor3 = Color3.fromRGB(45, 45, 58)
+minBtn.Text = "-"
+minBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+minBtn.Font = Enum.Font.GothamBold
+minBtn.TextSize = 15
+minBtn.Parent = title
+
+local function makeBtn(txt, y)
+	local b = Instance.new("TextButton")
+	b.Size = UDim2.new(0, 210, 0, 26)
+	b.Position = UDim2.new(0, 10, 0, y)
+	b.BackgroundColor3 = Color3.fromRGB(48, 48, 60)
+	b.Text = txt
+	b.TextColor3 = Color3.fromRGB(255, 255, 255)
+	b.Font = Enum.Font.GothamSemibold
+	b.TextSize = 12
+	b.Parent = frame
+	local c = Instance.new("UICorner")
+	c.CornerRadius = UDim.new(0, 5)
+	c.Parent = b
+	return b
+end
+
+local flyBtn = makeBtn("Полёт: ВЫКЛ", 38)
+local noclipBtn = makeBtn("Сквозь стены: ВЫКЛ", 68)
+local infJumpBtn = makeBtn("Беск. прыжок: ВЫКЛ", 98)
+local espBtn = makeBtn("Подсветка игроков: ВЫКЛ", 128)
+local brightBtn = makeBtn("Яркий свет: ВЫКЛ", 158)
+
+local speedBox = Instance.new("TextBox")
+speedBox.Size = UDim2.new(0, 100, 0, 26)
+speedBox.Position = UDim2.new(0, 10, 0, 190)
+speedBox.BackgroundColor3 = Color3.fromRGB(38, 38, 48)
+speedBox.Text = "50"
+speedBox.TextColor3 = Color3.fromRGB(255, 255, 255)
+speedBox.Font = Enum.Font.GothamBold
+speedBox.TextSize = 12
+speedBox.Parent = frame
+
+local jumpBox = Instance.new("TextBox")
+jumpBox.Size = UDim2.new(0, 100, 0, 26)
+jumpBox.Position = UDim2.new(0, 120, 0, 190)
+jumpBox.BackgroundColor3 = Color3.fromRGB(38, 38, 48)
+jumpBox.Text = "80"
+jumpBox.TextColor3 = Color3.fromRGB(255, 255, 255)
+jumpBox.Font = Enum.Font.GothamBold
+jumpBox.TextSize = 12
+jumpBox.Parent = frame
+
+local applyBtn = makeBtn("Применить (Скор. / Прыжок)", 222)
+applyBtn.BackgroundColor3 = Color3.fromRGB(0, 130, 90)
+
+local tpList = Instance.new("ScrollingFrame")
+tpList.Size = UDim2.new(0, 210, 0, 140)
+tpList.Position = UDim2.new(0, 10, 0, 255)
+tpList.BackgroundColor3 = Color3.fromRGB(32, 32, 42)
+tpList.BorderSizePixel = 0
+tpList.ScrollBarThickness = 4
+tpList.Parent = frame
+
+local layout = Instance.new("UIListLayout")
+layout.Padding = UDim.new(0, 3)
+layout.Parent = tpList
+
+local footer = Instance.new("TextLabel")
+footer.Size = UDim2.new(1, 0, 0, 24)
+footer.Position = UDim2.new(0, 0, 1, -26)
+footer.BackgroundTransparency = 1
+footer.Text = "никита лучший"
+footer.TextColor3 = Color3.fromRGB(160, 170, 255)
+footer.Font = Enum.Font.GothamBold
+footer.TextSize = 13
+footer.Parent = frame
+
+local minimized, flying, noclip, infJump, espEnabled, brightEnabled = false, false, false, false, false, false
+
+minBtn.MouseButton1Click:Connect(function()
+	minimized = not minimized
+	frame.Size = minimized and UDim2.new(0, 230, 0, 32) or UDim2.new(0, 230, 0, FULL_HEIGHT)
+	minBtn.Text = minimized and "+" or "-"
+end)
+
+local function updateESP()
+	for _, p in ipairs(Players:GetPlayers()) do
+		if p ~= player and p.Character then
+			local existing = p.Character:FindFirstChild("NikitaESP")
+			if espEnabled and not existing then
+				local hl = Instance.new("Highlight")
+				hl.Name = "NikitaESP"
+				hl.FillColor = Color3.fromRGB(255, 70, 70)
+				hl.Parent = p.Character
+			elseif not espEnabled and existing then
+				existing:Destroy()
+			end
+		end
+	end
+end
+
+local function refreshTP()
+	for _, v in ipairs(tpList:GetChildren()) do
+		if v:IsA("TextButton") then v:Destroy() end
+	end
+	local count = 0
+	for _, p in ipairs(Players:GetPlayers()) do
+		if p ~= player then
+			count += 1
+			local btn = Instance.new("TextButton")
+			btn.Size = UDim2.new(1, -6, 0, 24)
+			btn.BackgroundColor3 = Color3.fromRGB(48, 48, 62)
+			btn.Text = "  ТП -> " .. p.DisplayName
+			btn.TextColor3 = Color3.fromRGB(255, 255, 255)
+			btn.TextXAlignment = Enum.TextXAlignment.Left
+			btn.Font = Enum.Font.Gotham
+			btn.TextSize = 11
+			btn.Parent = tpList
+			btn.MouseButton1Click:Connect(function()
+				local r1 = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+				local r2 = p.Character and p.Character:FindFirstChild("HumanoidRootPart")
+				if r1 and r2 then r1.CFrame = r2.CFrame + Vector3.new(0, 3, 0) end
+			end)
+		end
+	end
+	tpList.CanvasSize = UDim2.new(0, 0, 0, count * 27)
+end
+
+refreshTP()
+Players.PlayerAdded:Connect(refreshTP)
+Players.PlayerRemoving:Connect(refreshTP)
+
+flyBtn.MouseButton1Click:Connect(function()
+	flying = not flying
+	flyBtn.Text = flying and "Полёт: ВКЛ" or "Полёт: ВЫКЛ"
+	flyBtn.BackgroundColor3 = flying and Color3.fromRGB(0, 150, 100) or Color3.fromRGB(48, 48, 60)
+	local char = player.Character
+	local root = char and char:FindFirstChild("HumanoidRootPart")
+	local hum = char and char:FindFirstChildOfClass("Humanoid")
+	if hum then hum.PlatformStand = flying end
+	if root then
+		root.Anchored = flying
+		if not flying then root.AssemblyLinearVelocity = Vector3.zero end
+	end
+end)
+
+noclipBtn.MouseButton1Click:Connect(function()
+	noclip = not noclip
+	noclipBtn.Text = noclip and "Сквозь стены: ВКЛ" or "Сквозь стены: ВЫКЛ"
+	noclipBtn.BackgroundColor3 = noclip and Color3.fromRGB(0, 150, 100) or Color3.fromRGB(48, 48, 60)
+end)
+
+infJumpBtn.MouseButton1Click:Connect(function()
+	infJump = not infJump
+	infJumpBtn.Text = infJump and "Беск. прыжок: ВКЛ" or "Беск. прыжок: ВЫКЛ"
+	infJumpBtn.BackgroundColor3 = infJump and Color3.fromRGB(0, 150, 100) or Color3.fromRGB(48, 48, 60)
+end)
+
+espBtn.MouseButton1Click:Connect(function()
+	espEnabled = not espEnabled
+	espBtn.Text = espEnabled and "Подсветка игроков: ВКЛ" or "Подсветка игроков: ВЫКЛ"
+	espBtn.BackgroundColor3 = espEnabled and Color3.fromRGB(0, 150, 100) or Color3.fromRGB(48, 48, 60)
+	updateESP()
+end)
+
+brightBtn.MouseButton1Click:Connect(function()
+	brightEnabled = not brightEnabled
+	brightBtn.Text = brightEnabled and "Яркий свет: ВКЛ" or "Яркий свет: ВЫКЛ"
+	brightBtn.BackgroundColor3 = brightEnabled and Color3.fromRGB(0, 150, 100) or Color3.fromRGB(48, 48, 60)
+	Lighting.GlobalShadows = not brightEnabled
+	if brightEnabled then Lighting.Brightness = 2; Lighting.ClockTime = 14 end
+end)
+
+applyBtn.MouseButton1Click:Connect(function()
+	local hum = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+	if hum then
+		hum.WalkSpeed = tonumber(speedBox.Text) or 50
+		hum.UseJumpPower = true
+		hum.JumpPower = tonumber(jumpBox.Text) or 80
+	end
+end)
+
+UserInputService.JumpRequest:Connect(function()
+	if infJump and player.Character then
+		local hum = player.Character:FindFirstChildOfClass("Humanoid")
+		if hum then hum:ChangeState(Enum.HumanoidStateType.Jumping) end
+	end
+end)
+
+RunService.Stepped:Connect(function()
+	if noclip and player.Character then
+		for _, part in ipairs(player.Character:GetDescendants()) do
+			if part:IsA("BasePart") then part.CanCollide = false end
+		end
+	end
+end)
+
+RunService.RenderStepped:Connect(function(dt)
+	if not flying then return end
+	local char = player.Character
+	local root = char and char:FindFirstChild("HumanoidRootPart")
+	local hum = char and char:FindFirstChildOfClass("Humanoid")
+	if not root or not hum then return end
+	local spd = tonumber(speedBox.Text) or 50
+	local dir = Vector3.zero
+	if UserInputService:IsKeyDown(Enum.KeyCode.W) then dir += camera.CFrame.LookVector end
