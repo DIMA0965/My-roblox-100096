@@ -7,8 +7,8 @@ local player = Players.LocalPlayer
 local camera = workspace.CurrentCamera
 local playerGui = player:WaitForChild("PlayerGui")
 
--- Удаляем старое меню, если скрипт перезапущен
-local old = playerGui:FindFirstChild("DimaMenu") or playerGui:FindFirstChild("NikitaMenu")
+-- Удаляем старое меню, если перезапущено
+local old = playerGui:FindFirstChild("DimaMenu")
 if old then old:Destroy() end
 
 local gui = Instance.new("ScreenGui")
@@ -17,29 +17,28 @@ gui.ResetOnSpawn = false
 gui.DisplayOrder = 999999
 gui.Parent = playerGui
 
-local FULL_HEIGHT = 420
+local FULL_HEIGHT = 435
 local frame = Instance.new("Frame", gui)
-frame.Size = UDim2.new(0, 230, 0, FULL_HEIGHT)
-frame.Position = UDim2.new(0.5, -115, 0.5, -210)
-frame.BackgroundColor3 = Color3.fromRGB(25, 25, 32)
+frame.Size = UDim2.new(0, 245, 0, FULL_HEIGHT)
+frame.Position = UDim2.new(0.5, -122, 0.5, -217)
+frame.BackgroundColor3 = Color3.fromRGB(24, 24, 30)
 frame.BorderSizePixel = 0
 frame.ClipsDescendants = true
 
 local corner = Instance.new("UICorner", frame)
 corner.CornerRadius = UDim.new(0, 10)
 
--- Заголовок (за него можно таскать окно пальцем)
+-- Заголовок (перетаскивание пальцем)
 local title = Instance.new("TextLabel", frame)
 title.Size = UDim2.new(1, 0, 0, 32)
-title.BackgroundColor3 = Color3.fromRGB(18, 18, 24)
-title.Text = "  Меню управления"
+title.BackgroundColor3 = Color3.fromRGB(16, 16, 22)
+title.Text = "  Dima Menu | MvsS Duels"
 title.TextColor3 = Color3.new(1, 1, 1)
 title.TextXAlignment = Enum.TextXAlignment.Left
 title.Font = Enum.Font.SourceSansBold
-title.TextSize = 16
+title.TextSize = 15
 title.Active = true
 
--- Перетаскивание пальцем
 local dragging, dragStart, startPos
 title.InputBegan:Connect(function(input)
 	if input.UserInputType == Enum.UserInputType.Touch or input.UserInputType == Enum.UserInputType.MouseButton1 then
@@ -72,201 +71,202 @@ minBtn.TextColor3 = Color3.new(1, 1, 1)
 minBtn.Font = Enum.Font.SourceSansBold
 minBtn.TextSize = 16
 
-local function makeBtn(txt, y)
-	local b = Instance.new("TextButton", frame)
-	b.Size = UDim2.new(0, 210, 0, 26)
-	b.Position = UDim2.new(0, 10, 0, y)
-	b.BackgroundColor3 = Color3.fromRGB(48, 48, 60)
-	b.Text = txt
-	b.TextColor3 = Color3.new(1, 1, 1)
-	b.Font = Enum.Font.SourceSansBold
-	b.TextSize = 14
-	local c = Instance.new("UICorner", b)
-	c.CornerRadius = UDim.new(0, 6)
-	return b
-end
+-- Панель вкладок
+local tabSpawnerBtn = Instance.new("TextButton", frame)
+tabSpawnerBtn.Size = UDim2.new(0, 110, 0, 26)
+tabSpawnerBtn.Position = UDim2.new(0, 10, 0, 38)
+tabSpawnerBtn.BackgroundColor3 = Color3.fromRGB(0, 135, 95)
+tabSpawnerBtn.Text = "Спавнер (MvsS)"
+tabSpawnerBtn.TextColor3 = Color3.new(1, 1, 1)
+tabSpawnerBtn.Font = Enum.Font.SourceSansBold
+tabSpawnerBtn.TextSize = 13
+Instance.new("UICorner", tabSpawnerBtn).CornerRadius = UDim.new(0, 6)
 
-local flyBtn = makeBtn("Полёт: ВЫКЛ", 38)
-local noclipBtn = makeBtn("Сквозь стены: ВЫКЛ", 68)
-local infJumpBtn = makeBtn("Беск. прыжок: ВЫКЛ", 98)
-local espBtn = makeBtn("Подсветка игроков: ВЫКЛ", 128)
-local brightBtn = makeBtn("Яркий свет: ВЫКЛ", 158)
+local tabPlayerBtn = Instance.new("TextButton", frame)
+tabPlayerBtn.Size = UDim2.new(0, 110, 0, 26)
+tabPlayerBtn.Position = UDim2.new(0, 125, 0, 38)
+tabPlayerBtn.BackgroundColor3 = Color3.fromRGB(45, 45, 58)
+tabPlayerBtn.Text = "Игрок / ТП"
+tabPlayerBtn.TextColor3 = Color3.new(1, 1, 1)
+tabPlayerBtn.Font = Enum.Font.SourceSansBold
+tabPlayerBtn.TextSize = 13
+Instance.new("UICorner", tabPlayerBtn).CornerRadius = UDim.new(0, 6)
 
-local speedBox = Instance.new("TextBox", frame)
-speedBox.Size = UDim2.new(0, 100, 0, 26)
-speedBox.Position = UDim2.new(0, 10, 0, 190)
-speedBox.BackgroundColor3 = Color3.fromRGB(38, 38, 48)
-speedBox.Text = "50"
-speedBox.TextColor3 = Color3.new(1, 1, 1)
-speedBox.Font = Enum.Font.SourceSansBold
-speedBox.TextSize = 14
+-- Контейнеры вкладок
+local spawnerPage = Instance.new("Frame", frame)
+spawnerPage.Size = UDim2.new(1, 0, 1, -98)
+spawnerPage.Position = UDim2.new(0, 0, 0, 70)
+spawnerPage.BackgroundTransparency = 1
 
-local jumpBox = Instance.new("TextBox", frame)
-jumpBox.Size = UDim2.new(0, 100, 0, 26)
-jumpBox.Position = UDim2.new(0, 120, 0, 190)
-jumpBox.BackgroundColor3 = Color3.fromRGB(38, 38, 48)
-jumpBox.Text = "80"
-jumpBox.TextColor3 = Color3.new(1, 1, 1)
-jumpBox.Font = Enum.Font.SourceSansBold
-jumpBox.TextSize = 14
+local playerPage = Instance.new("Frame", frame)
+playerPage.Size = UDim2.new(1, 0, 1, -98)
+playerPage.Position = UDim2.new(0, 0, 0, 70)
+playerPage.BackgroundTransparency = 1
+playerPage.Visible = false
 
-local applyBtn = makeBtn("Применить (Скор. / Прыжок)", 222)
-applyBtn.BackgroundColor3 = Color3.fromRGB(0, 130, 90)
-
-local tpList = Instance.new("ScrollingFrame", frame)
-tpList.Size = UDim2.new(0, 210, 0, 130)
-tpList.Position = UDim2.new(0, 10, 0, 255)
-tpList.BackgroundColor3 = Color3.fromRGB(32, 32, 42)
-tpList.BorderSizePixel = 0
-tpList.ScrollBarThickness = 4
-
-local layout = Instance.new("UIListLayout", tpList)
-layout.Padding = UDim.new(0, 3)
-
--- Подпись внизу
-local footer = Instance.new("TextLabel", frame)
-footer.Size = UDim2.new(1, 0, 0, 24)
-footer.Position = UDim2.new(0, 0, 1, -26)
-footer.BackgroundTransparency = 1
-footer.Text = "дима лучший"
-footer.TextColor3 = Color3.fromRGB(160, 170, 255)
-footer.Font = Enum.Font.SourceSansBold
-footer.TextSize = 15
-
-local minimized, flying, noclip, infJump, espEnabled, brightEnabled = false, false, false, false, false, false
-
-minBtn.MouseButton1Click:Connect(function()
-	minimized = not minimized
-	frame.Size = minimized and UDim2.new(0, 230, 0, 32) or UDim2.new(0, 230, 0, FULL_HEIGHT)
-	minBtn.Text = minimized and "+" or "-"
+-- Переключение вкладок
+tabSpawnerBtn.MouseButton1Click:Connect(function()
+	spawnerPage.Visible = true
+	playerPage.Visible = false
+	tabSpawnerBtn.BackgroundColor3 = Color3.fromRGB(0, 135, 95)
+	tabPlayerBtn.BackgroundColor3 = Color3.fromRGB(45, 45, 58)
 end)
 
-local function updateESP()
-	for _, p in ipairs(Players:GetPlayers()) do
-		if p ~= player and p.Character then
-			local existing = p.Character:FindFirstChild("DimaESP")
-			if espEnabled and not existing then
-				local hl = Instance.new("Highlight", p.Character)
-				hl.Name = "DimaESP"
-				hl.FillColor = Color3.fromRGB(255, 70, 70)
-			elseif not espEnabled and existing then
-				existing:Destroy()
+tabPlayerBtn.MouseButton1Click:Connect(function()
+	spawnerPage.Visible = false
+	playerPage.Visible = true
+	tabPlayerBtn.BackgroundColor3 = Color3.fromRGB(0, 135, 95)
+	tabSpawnerBtn.BackgroundColor3 = Color3.fromRGB(45, 45, 58)
+end)
+
+-- ================= ВКЛАДКА 1: СПАВНЕР (КАК НА ВИДЕО) =================
+local MVSS_ITEMS = {
+	{ name = "Willow Gun Red", tag = "WILLOW", color = Color3.fromRGB(255, 65, 65) },
+	{ name = "Willow Gun Purple", tag = "WILLOW", color = Color3.fromRGB(185, 75, 255) },
+	{ name = "Willow Gun Green", tag = "WILLOW", color = Color3.fromRGB(70, 235, 110) },
+	{ name = "Willow Gun Blue", tag = "WILLOW", color = Color3.fromRGB(70, 175, 255) },
+	{ name = "AndroidRevolverPurple", tag = "ANDROID", color = Color3.fromRGB(190, 80, 255) },
+	{ name = "AndroidRevolverGreen", tag = "ANDROID", color = Color3.fromRGB(75, 240, 115) },
+	{ name = "AndroidRevolverBlue", tag = "ANDROID", color = Color3.fromRGB(75, 180, 255) },
+	{ name = "AndroidRevolverPink", tag = "ANDROID", color = Color3.fromRGB(255, 105, 200) },
+	{ name = "Strife Gun White Gold", tag = "STRIFE", color = Color3.fromRGB(255, 215, 75) },
+	{ name = "Strife Gun Black", tag = "STRIFE", color = Color3.fromRGB(160, 160, 175) },
+	{ name = "Peppermint Gun Red", tag = "PEPPERMINT", color = Color3.fromRGB(255, 75, 95) },
+	{ name = "Void Crossbow", tag = "VOID", color = Color3.fromRGB(145, 60, 255) },
+	{ name = "Rainbow RVR", tag = "RAINBOW", color = Color3.fromRGB(255, 130, 220) },
+	{ name = "Demon Revolver", tag = "DEMON", color = Color3.fromRGB(235, 45, 45) },
+}
+
+local selectedItem = MVSS_ITEMS[1]
+local bonusRating = 0
+
+local selLbl = Instance.new("TextLabel", spawnerPage)
+selLbl.Size = UDim2.new(0, 225, 0, 22)
+selLbl.Position = UDim2.new(0, 10, 0, 0)
+selLbl.BackgroundTransparency = 1
+selLbl.Text = "Item: " .. selectedItem.name
+selLbl.TextColor3 = Color3.fromRGB(185, 220, 255)
+selLbl.TextXAlignment = Enum.TextXAlignment.Left
+selLbl.Font = Enum.Font.SourceSansBold
+selLbl.TextSize = 14
+
+local itemScroll = Instance.new("ScrollingFrame", spawnerPage)
+itemScroll.Size = UDim2.new(0, 225, 0, 215)
+itemScroll.Position = UDim2.new(0, 10, 0, 25)
+itemScroll.BackgroundColor3 = Color3.fromRGB(32, 32, 42)
+itemScroll.BorderSizePixel = 0
+itemScroll.ScrollBarThickness = 4
+itemScroll.CanvasSize = UDim2.new(0, 0, 0, #MVSS_ITEMS * 27 + 6)
+Instance.new("UICorner", itemScroll).CornerRadius = UDim.new(0, 6)
+
+local itemLayout = Instance.new("UIListLayout", itemScroll)
+itemLayout.Padding = UDim.new(0, 3)
+
+for _, item in ipairs(MVSS_ITEMS) do
+	local b = Instance.new("TextButton", itemScroll)
+	b.Size = UDim2.new(1, -6, 0, 24)
+	b.BackgroundColor3 = Color3.fromRGB(46, 46, 58)
+	b.Text = "  " .. item.name
+	b.TextColor3 = item.color
+	b.TextXAlignment = Enum.TextXAlignment.Left
+	b.Font = Enum.Font.SourceSansBold
+	b.TextSize = 14
+	b.MouseButton1Click:Connect(function()
+		selectedItem = item
+		selLbl.Text = "Item: " .. item.name
+	end)
+end
+
+-- Всплывающее уведомление в правом нижнем углу (как в видео)
+local function notifySuccess(text)
+	local toast = Instance.new("Frame", gui)
+	toast.Size = UDim2.new(0, 230, 0, 44)
+	toast.Position = UDim2.new(1, -245, 1, -65)
+	toast.BackgroundColor3 = Color3.fromRGB(22, 22, 28)
+	toast.BorderSizePixel = 0
+	Instance.new("UICorner", toast).CornerRadius = UDim.new(0, 8)
+
+	local t1 = Instance.new("TextLabel", toast)
+	t1.Size = UDim2.new(1, -16, 0, 18)
+	t1.Position = UDim2.new(0, 8, 0, 4)
+	t1.BackgroundTransparency = 1
+	t1.Text = "Success"
+	t1.TextColor3 = Color3.fromRGB(100, 240, 140)
+	t1.TextXAlignment = Enum.TextXAlignment.Left
+	t1.Font = Enum.Font.SourceSansBold
+	t1.TextSize = 14
+
+	local t2 = Instance.new("TextLabel", toast)
+	t2.Size = UDim2.new(1, -16, 0, 18)
+	t2.Position = UDim2.new(0, 8, 0, 22)
+	t2.BackgroundTransparency = 1
+	t2.Text = text
+	t2.TextColor3 = Color3.new(1, 1, 1)
+	t2.TextXAlignment = Enum.TextXAlignment.Left
+	t2.Font = Enum.Font.SourceSans
+	t2.TextSize = 13
+
+	task.delay(3, function()
+		if toast then toast:Destroy() end
+	end)
+end
+
+-- Поиск окна Collection в Murder vs Sheriff Duels
+local function spawnInCollection(itemData)
+	local targetGrid
+	local templateSlot
+	local emptySlot
+
+	for _, obj in ipairs(playerGui:GetDescendants()) do
+		if obj:IsA("UIGridLayout") and obj.Parent then
+			local parentName = obj.Parent.Name:lower()
+			if parentName:find("collection") or parentName:find("grid") or parentName:find("items") or parentName:find("list") or parentName:find("holder") then
+				for _, child in ipairs(obj.Parent:GetChildren()) do
+					if (child:IsA("Frame") or child:IsA("ImageButton") or child:IsA("TextButton")) and child.Visible then
+						local hasImage = child:FindFirstChildWhichIsA("ImageLabel", true)
+						local hasPlus = child:FindFirstChildWhichIsA("TextLabel", true)
+						if hasImage and not templateSlot then
+							templateSlot = child
+							targetGrid = obj.Parent
+						elseif hasPlus and hasPlus.Text == "+" and not emptySlot then
+							emptySlot = child
+							targetGrid = obj.Parent
+						end
+					end
+				end
 			end
 		end
 	end
-end
 
-local function refreshTP()
-	for _, v in ipairs(tpList:GetChildren()) do
-		if v:IsA("TextButton") then v:Destroy() end
-	end
-	local count = 0
-	for _, p in ipairs(Players:GetPlayers()) do
-		if p ~= player then
-			count += 1
-			local btn = Instance.new("TextButton", tpList)
-			btn.Size = UDim2.new(1, -6, 0, 24)
-			btn.BackgroundColor3 = Color3.fromRGB(48, 48, 62)
-			btn.Text = "  ТП -> " .. p.DisplayName
-			btn.TextColor3 = Color3.new(1, 1, 1)
-			btn.TextXAlignment = Enum.TextXAlignment.Left
-			btn.Font = Enum.Font.SourceSans
-			btn.TextSize = 14
-			btn.MouseButton1Click:Connect(function()
-				local r1 = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
-				local r2 = p.Character and p.Character:FindFirstChild("HumanoidRootPart")
-				if r1 and r2 then r1.CFrame = r2.CFrame + Vector3.new(0, 3, 0) end
-			end)
+	-- Обновляем текст рейтинга в открытом окне Collection (если найдено)
+	bonusRating += 20000
+	for _, lbl in ipairs(playerGui:GetDescendants()) do
+		if lbl:IsA("TextLabel") and lbl.Visible then
+			if lbl.Text:match("^[%d,]+$") and tonumber((lbl.Text:gsub(",", ""))) then
+				local baseVal = tonumber((lbl.Text:gsub(",", ""))) or 10
+				if baseVal < 10000000 then
+					lbl.Text = tostring(baseVal + 20000)
+				end
+			end
 		end
 	end
-	tpList.CanvasSize = UDim2.new(0, 0, 0, count * 27)
-end
 
-refreshTP()
-Players.PlayerAdded:Connect(refreshTP)
-Players.PlayerRemoving:Connect(refreshTP)
+	if targetGrid and templateSlot then
+		local newCard = templateSlot:Clone()
+		newCard.Name = itemData.name
+		newCard.LayoutOrder = -bonusRating
 
-flyBtn.MouseButton1Click:Connect(function()
-	flying = not flying
-	flyBtn.Text = flying and "Полёт: ВКЛ" or "Полёт: ВЫКЛ"
-	flyBtn.BackgroundColor3 = flying and Color3.fromRGB(0, 150, 100) or Color3.fromRGB(48, 48, 60)
-	local char = player.Character
-	local root = char and char:FindFirstChild("HumanoidRootPart")
-	local hum = char and char:FindFirstChildOfClass("Humanoid")
-	if hum then hum.PlatformStand = flying end
-	if root then
-		root.Anchored = flying
-		if not flying then root.AssemblyLinearVelocity = Vector3.zero end
-	end
-end)
-
-noclipBtn.MouseButton1Click:Connect(function()
-	noclip = not noclip
-	noclipBtn.Text = noclip and "Сквозь стены: ВКЛ" or "Сквозь стены: ВЫКЛ"
-	noclipBtn.BackgroundColor3 = noclip and Color3.fromRGB(0, 150, 100) or Color3.fromRGB(48, 48, 60)
-end)
-
-infJumpBtn.MouseButton1Click:Connect(function()
-	infJump = not infJump
-	infJumpBtn.Text = infJump and "Беск. прыжок: ВКЛ" or "Беск. прыжок: ВЫКЛ"
-	infJumpBtn.BackgroundColor3 = infJump and Color3.fromRGB(0, 150, 100) or Color3.fromRGB(48, 48, 60)
-end)
-
-espBtn.MouseButton1Click:Connect(function()
-	espEnabled = not espEnabled
-	espBtn.Text = espEnabled and "Подсветка игроков: ВКЛ" or "Подсветка игроков: ВЫКЛ"
-	espBtn.BackgroundColor3 = espEnabled and Color3.fromRGB(0, 150, 100) or Color3.fromRGB(48, 48, 60)
-	updateESP()
-end)
-
-brightBtn.MouseButton1Click:Connect(function()
-	brightEnabled = not brightEnabled
-	brightBtn.Text = brightEnabled and "Яркий свет: ВКЛ" or "Яркий свет: ВЫКЛ"
-	brightBtn.BackgroundColor3 = brightEnabled and Color3.fromRGB(0, 150, 100) or Color3.fromRGB(48, 48, 60)
-	Lighting.GlobalShadows = not brightEnabled
-	if brightEnabled then Lighting.Brightness = 2; Lighting.ClockTime = 14 end
-end)
-
-applyBtn.MouseButton1Click:Connect(function()
-	local hum = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
-	if hum then
-		hum.WalkSpeed = tonumber(speedBox.Text) or 50
-		hum.UseJumpPower = true
-		hum.JumpPower = tonumber(jumpBox.Text) or 80
-	end
-end)
-
-UserInputService.JumpRequest:Connect(function()
-	if infJump and player.Character then
-		local hum = player.Character:FindFirstChildOfClass("Humanoid")
-		if hum then hum:ChangeState(Enum.HumanoidStateType.Jumping) end
-	end
-end)
-
-RunService.Stepped:Connect(function()
-	if noclip and player.Character then
-		for _, part in ipairs(player.Character:GetDescendants()) do
-			if part:IsA("BasePart") then part.CanCollide = false end
+		for _, desc in ipairs(newCard:GetDescendants()) do
+			if desc:IsA("TextLabel") then
+				desc.Text = itemData.tag
+				desc.TextColor3 = itemData.color
+			elseif desc:IsA("UIStroke") then
+				desc.Color = itemData.color
+			elseif desc:IsA("ImageLabel") then
+				desc.ImageColor3 = itemData.color
+			end
 		end
-	end
-end)
 
-RunService.RenderStepped:Connect(function(dt)
-	if not flying then return end
-	local char = player.Character
-	local root = char and char:FindFirstChild("HumanoidRootPart")
-	local hum = char and char:FindFirstChildOfClass("Humanoid")
-	if not root or not hum then return end
-	local spd = tonumber(speedBox.Text) or 50
-	local dir = Vector3.zero
-	if UserInputService:IsKeyDown(Enum.KeyCode.W) then dir += camera.CFrame.LookVector end
-	if UserInputService:IsKeyDown(Enum.KeyCode.S) then dir -= camera.CFrame.LookVector end
-	if UserInputService:IsKeyDown(Enum.KeyCode.A) then dir -= camera.CFrame.RightVector end
-	if UserInputService:IsKeyDown(Enum.KeyCode.D) then dir += camera.CFrame.RightVector end
-	if UserInputService:IsKeyDown(Enum.KeyCode.Space) then dir += Vector3.new(0, 1, 0) end
-	if UserInputService:IsKeyDown(Enum.KeyCode.LeftControl) then dir -= Vector3.new(0, 1, 0) end
-	if dir.Magnitude == 0 and hum.MoveDirection.Magnitude > 0 then dir = camera.CFrame.LookVector end
-	if dir.Magnitude > 0 then dir = dir.Unit end
-	local pos = root.Position + (dir * spd * dt)
-	root.CFrame = CFrame.new(pos, pos + camera.CFrame.LookVector)
-end)
+		if emptySlot then
+			emptySlot:Destroy()
+		end
