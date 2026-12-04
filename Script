@@ -244,3 +244,124 @@ local function spawnItem(itemData)
 			visual.Parent = vp
 
 			local vpCam = Instance.new("Camera", vp)
+vp.CurrentCamera = vpCam
+local cf, size = visual:GetBoundingBox()
+local maxDim = math.max(size.X, size.Y, size.Z)
+vpCam.CFrame = CFrame.new(cf.Position + Vector3.new(maxDim * 1.1, maxDim * 0.4, maxDim * 1.1), cf.Position)
+elseif templateCard then
+-- Копируем картинку/3D-окно из соседней карточки, если модель скрыта
+local origVp = templateCard:FindFirstChildWhichIsA("ViewportFrame", true)
+local origImg = templateCard:FindFirstChildWhichIsA("ImageLabel", true)
+if origVp then
+local cVp = origVp:Clone()
+cVp.ImageColor3 = Color3.fromRGB(255, 120, 220)
+cVp.Parent = targetSlot
+elseif origImg then
+local cImg = origImg:Clone()
+cImg.ImageColor3 = Color3.fromRGB(255, 120, 220)
+cImg.Parent = targetSlot
+end
+end
+local nameTag = Instance.new("TextLabel", targetSlot)
+nameTag.Size = UDim2.new(0.9, 0, 0.22, 0)
+nameTag.Position = UDim2.new(0.05, 0, 0.74, 0)
+nameTag.BackgroundColor3 = Color3.fromRGB(20, 20, 25)
+nameTag.BackgroundTransparency = 0.3
+nameTag.Text = itemData.tag
+nameTag.TextColor3 = Color3.new(1, 1, 1)
+nameTag.Font = Enum.Font.SourceSansBold
+nameTag.TextScaled = true
+statusLbl.Text = "OK: " .. itemData.name
+return true
+else
+statusLbl.Text = "Открой окно Collection!"
+return false
+end
+end
+local function makeBtn(txt, y, col)
+local b = Instance.new("TextButton", frame)
+b.Size = UDim2.new(0, 220, 0, 26)
+b.Position = UDim2.new(0, 10, 0, y)
+b.BackgroundColor3 = col or Color3.fromRGB(48, 48, 60)
+b.Text = txt
+b.TextColor3 = Color3.new(1, 1, 1)
+b.Font = Enum.Font.SourceSansBold
+b.TextSize = 14
+Instance.new("UICorner", b).CornerRadius = UDim.new(0, 6)
+return b
+end
+local spawnOneBtn = makeBtn("Spawn Item (Выдать 1)", 236, Color3.fromRGB(0, 145, 100))
+local spawnAllBtn = makeBtn("Spawn All (Выдать все)", 266, Color3.fromRGB(65, 95, 200))
+local flyBtn = makeBtn("Полёт: ВЫКЛ", 300)
+local speedBtn = makeBtn("Ускорение (50): ВЫКЛ", 330)
+local footer = Instance.new("TextLabel", frame)
+footer.Size = UDim2.new(1, 0, 0, 22)
+footer.Position = UDim2.new(0, 0, 1, -24)
+footer.BackgroundTransparency = 1
+footer.Text = "дима лучший"
+footer.TextColor3 = Color3.fromRGB(160, 170, 255)
+footer.Font = Enum.Font.SourceSansBold
+footer.TextSize = 15
+spawnOneBtn.MouseButton1Click:Connect(function() spawnItem(selected) end)
+spawnAllBtn.MouseButton1Click:Connect(function()
+for _, it in ipairs(ALL_WEAPONS) do
+if not spawnItem(it) then break end
+task.wait(0.03)
+end
+end
+local nameTag = Instance.new("TextLabel", targetSlot)
+nameTag.Size = UDim2.new(0.9, 0, 0.22, 0)
+nameTag.Position = UDim2.new(0.05, 0, 0.74, 0)
+nameTag.BackgroundColor3 = Color3.fromRGB(20, 20, 25)
+nameTag.BackgroundTransparency = 0.3
+nameTag.Text = itemData.tag
+nameTag.TextColor3 = Color3.new(1, 1, 1)
+nameTag.Font = Enum.Font.SourceSansBold
+nameTag.TextScaled = true
+statusLbl.Text = "OK: " .. itemData.name
+return true
+else
+statusLbl.Text = "Открой окно Collection!"
+return false
+end
+end
+local function makeBtn(txt, y, col)
+local b = Instance.new("TextButton", frame)
+b.Size = UDim2.new(0, 220, 0, 26)
+b.Position = UDim2.new(0, 10, 0, y)
+b.BackgroundColor3 = col or Color3.fromRGB(48, 48, 60)
+b.Text = txt
+b.TextColor3 = Color3.new(1, 1, 1)
+b.Font = Enum.Font.SourceSansBold
+b.TextSize = 14
+Instance.new("UICorner", b).CornerRadius = UDim.new(0, 6)
+return b
+end
+local spawnOneBtn = makeBtn("Spawn Item (Выдать 1)", 236, Color3.fromRGB(0, 145, 100))
+local spawnAllBtn = makeBtn("Spawn All (Выдать все)", 266, Color3.fromRGB(65, 95, 200))
+local flyBtn = makeBtn("Полёт: ВЫКЛ", 300)
+local speedBtn = makeBtn("Ускорение (50): ВЫКЛ", 330)
+local footer = Instance.new("TextLabel", frame)
+footer.Size = UDim2.new(1, 0, 0, 22)
+footer.Position = UDim2.new(0, 0, 1, -24)
+footer.BackgroundTransparency = 1
+footer.Text = "дима лучший"
+footer.TextColor3 = Color3.fromRGB(160, 170, 255)
+footer.Font = Enum.Font.SourceSansBold
+footer.TextSize = 15
+spawnOneBtn.MouseButton1Click:Connect(function() spawnItem(selected) end)
+spawnAllBtn.MouseButton1Click:Connect(function()
+for _, it in ipairs(ALL_WEAPONS) do
+if not spawnItem(it) then break end
+task.wait(0.03)
+end
+RunService.RenderStepped:Connect(function(dt)
+if not flying then return end
+local char = player.Character
+local root = char and char:FindFirstChild("HumanoidRootPart")
+local hum = char and char:FindFirstChildOfClass("Humanoid")
+if root and hum and hum.MoveDirection.Magnitude > 0 then
+local pos = root.Position + (camera.CFrame.LookVector * 50 * dt)
+root.CFrame = CFrame.new(pos, pos + camera.CFrame.LookVector)
+end
+end)
