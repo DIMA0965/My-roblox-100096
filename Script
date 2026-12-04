@@ -2,69 +2,47 @@ local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 local Lighting = game:GetService("Lighting")
-local CoreGui = game:GetService("CoreGui")
 
 local player = Players.LocalPlayer
 local camera = workspace.CurrentCamera
+local playerGui = player:WaitForChild("PlayerGui")
 
--- 1. Безопасный выбор контейнера для интерфейса (работает в Arceus X)
-local function getGuiParent()
-	if typeof(gethui) == "function" then
-		local ok, res = pcall(gethui)
-		if ok and res then return res end
-	end
-	local okCore = pcall(function()
-		local t = Instance.new("ScreenGui")
-		t.Parent = CoreGui
-		t:Destroy()
-	end)
-	if okCore then return CoreGui end
-	return player:WaitForChild("PlayerGui")
-end
-
-local guiParent = getGuiParent()
-
-local old = guiParent:FindFirstChild("NikitaMenu")
+-- Удаляем старое меню, если скрипт перезапущен
+local old = playerGui:FindFirstChild("DimaMenu") or playerGui:FindFirstChild("NikitaMenu")
 if old then old:Destroy() end
 
 local gui = Instance.new("ScreenGui")
-gui.Name = "NikitaMenu"
+gui.Name = "DimaMenu"
 gui.ResetOnSpawn = false
-gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 gui.DisplayOrder = 999999
-gui.Parent = guiParent
+gui.Parent = playerGui
 
--- 2. Главное окно строго по центру экрана (AnchorPoint 0.5, 0.5)
-local FULL_HEIGHT = 430
-local frame = Instance.new("Frame")
+local FULL_HEIGHT = 420
+local frame = Instance.new("Frame", gui)
 frame.Size = UDim2.new(0, 230, 0, FULL_HEIGHT)
-frame.AnchorPoint = Vector2.new(0.5, 0.5)
-frame.Position = UDim2.new(0.5, 0, 0.5, 0)
+frame.Position = UDim2.new(0.5, -115, 0.5, -210)
 frame.BackgroundColor3 = Color3.fromRGB(25, 25, 32)
 frame.BorderSizePixel = 0
 frame.ClipsDescendants = true
-frame.Parent = gui
 
-local corner = Instance.new("UICorner")
+local corner = Instance.new("UICorner", frame)
 corner.CornerRadius = UDim.new(0, 10)
-corner.Parent = frame
 
 -- Заголовок (за него можно таскать окно пальцем)
-local title = Instance.new("TextLabel")
+local title = Instance.new("TextLabel", frame)
 title.Size = UDim2.new(1, 0, 0, 32)
 title.BackgroundColor3 = Color3.fromRGB(18, 18, 24)
 title.Text = "  Меню управления"
-title.TextColor3 = Color3.fromRGB(255, 255, 255)
+title.TextColor3 = Color3.new(1, 1, 1)
 title.TextXAlignment = Enum.TextXAlignment.Left
-title.Font = Enum.Font.GothamBold
-title.TextSize = 13
+title.Font = Enum.Font.SourceSansBold
+title.TextSize = 16
 title.Active = true
-title.Parent = frame
 
--- Плавное перетаскивание пальцем и мышкой
+-- Перетаскивание пальцем
 local dragging, dragStart, startPos
 title.InputBegan:Connect(function(input)
-	if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+	if input.UserInputType == Enum.UserInputType.Touch or input.UserInputType == Enum.UserInputType.MouseButton1 then
 		dragging = true
 		dragStart = input.Position
 		startPos = frame.Position
@@ -72,42 +50,39 @@ title.InputBegan:Connect(function(input)
 end)
 
 UserInputService.InputChanged:Connect(function(input)
-	if dragging and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
+	if dragging and (input.UserInputType == Enum.UserInputType.Touch or input.UserInputType == Enum.UserInputType.MouseMovement) then
 		local delta = input.Position - dragStart
 		frame.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + delta.X, startPos.Y.Scale, startPos.Y.Offset + delta.Y)
 	end
 end)
 
 UserInputService.InputEnded:Connect(function(input)
-	if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+	if input.UserInputType == Enum.UserInputType.Touch or input.UserInputType == Enum.UserInputType.MouseButton1 then
 		dragging = false
 	end
 end)
 
 -- Кнопка сворачивания
-local minBtn = Instance.new("TextButton")
+local minBtn = Instance.new("TextButton", title)
 minBtn.Size = UDim2.new(0, 28, 0, 24)
 minBtn.Position = UDim2.new(1, -32, 0, 4)
 minBtn.BackgroundColor3 = Color3.fromRGB(45, 45, 58)
 minBtn.Text = "-"
-minBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
-minBtn.Font = Enum.Font.GothamBold
-minBtn.TextSize = 15
-minBtn.Parent = title
+minBtn.TextColor3 = Color3.new(1, 1, 1)
+minBtn.Font = Enum.Font.SourceSansBold
+minBtn.TextSize = 16
 
 local function makeBtn(txt, y)
-	local b = Instance.new("TextButton")
+	local b = Instance.new("TextButton", frame)
 	b.Size = UDim2.new(0, 210, 0, 26)
 	b.Position = UDim2.new(0, 10, 0, y)
 	b.BackgroundColor3 = Color3.fromRGB(48, 48, 60)
 	b.Text = txt
-	b.TextColor3 = Color3.fromRGB(255, 255, 255)
-	b.Font = Enum.Font.GothamSemibold
-	b.TextSize = 12
-	b.Parent = frame
-	local c = Instance.new("UICorner")
-	c.CornerRadius = UDim.new(0, 5)
-	c.Parent = b
+	b.TextColor3 = Color3.new(1, 1, 1)
+	b.Font = Enum.Font.SourceSansBold
+	b.TextSize = 14
+	local c = Instance.new("UICorner", b)
+	c.CornerRadius = UDim.new(0, 6)
 	return b
 end
 
@@ -117,50 +92,46 @@ local infJumpBtn = makeBtn("Беск. прыжок: ВЫКЛ", 98)
 local espBtn = makeBtn("Подсветка игроков: ВЫКЛ", 128)
 local brightBtn = makeBtn("Яркий свет: ВЫКЛ", 158)
 
-local speedBox = Instance.new("TextBox")
+local speedBox = Instance.new("TextBox", frame)
 speedBox.Size = UDim2.new(0, 100, 0, 26)
 speedBox.Position = UDim2.new(0, 10, 0, 190)
 speedBox.BackgroundColor3 = Color3.fromRGB(38, 38, 48)
 speedBox.Text = "50"
-speedBox.TextColor3 = Color3.fromRGB(255, 255, 255)
-speedBox.Font = Enum.Font.GothamBold
-speedBox.TextSize = 12
-speedBox.Parent = frame
+speedBox.TextColor3 = Color3.new(1, 1, 1)
+speedBox.Font = Enum.Font.SourceSansBold
+speedBox.TextSize = 14
 
-local jumpBox = Instance.new("TextBox")
+local jumpBox = Instance.new("TextBox", frame)
 jumpBox.Size = UDim2.new(0, 100, 0, 26)
 jumpBox.Position = UDim2.new(0, 120, 0, 190)
 jumpBox.BackgroundColor3 = Color3.fromRGB(38, 38, 48)
 jumpBox.Text = "80"
-jumpBox.TextColor3 = Color3.fromRGB(255, 255, 255)
-jumpBox.Font = Enum.Font.GothamBold
-jumpBox.TextSize = 12
-jumpBox.Parent = frame
+jumpBox.TextColor3 = Color3.new(1, 1, 1)
+jumpBox.Font = Enum.Font.SourceSansBold
+jumpBox.TextSize = 14
 
 local applyBtn = makeBtn("Применить (Скор. / Прыжок)", 222)
 applyBtn.BackgroundColor3 = Color3.fromRGB(0, 130, 90)
 
-local tpList = Instance.new("ScrollingFrame")
-tpList.Size = UDim2.new(0, 210, 0, 140)
+local tpList = Instance.new("ScrollingFrame", frame)
+tpList.Size = UDim2.new(0, 210, 0, 130)
 tpList.Position = UDim2.new(0, 10, 0, 255)
 tpList.BackgroundColor3 = Color3.fromRGB(32, 32, 42)
 tpList.BorderSizePixel = 0
 tpList.ScrollBarThickness = 4
-tpList.Parent = frame
 
-local layout = Instance.new("UIListLayout")
+local layout = Instance.new("UIListLayout", tpList)
 layout.Padding = UDim.new(0, 3)
-layout.Parent = tpList
 
-local footer = Instance.new("TextLabel")
+-- Подпись внизу
+local footer = Instance.new("TextLabel", frame)
 footer.Size = UDim2.new(1, 0, 0, 24)
 footer.Position = UDim2.new(0, 0, 1, -26)
 footer.BackgroundTransparency = 1
-footer.Text = "никита лучший"
+footer.Text = "дима лучший"
 footer.TextColor3 = Color3.fromRGB(160, 170, 255)
-footer.Font = Enum.Font.GothamBold
-footer.TextSize = 13
-footer.Parent = frame
+footer.Font = Enum.Font.SourceSansBold
+footer.TextSize = 15
 
 local minimized, flying, noclip, infJump, espEnabled, brightEnabled = false, false, false, false, false, false
 
@@ -173,12 +144,11 @@ end)
 local function updateESP()
 	for _, p in ipairs(Players:GetPlayers()) do
 		if p ~= player and p.Character then
-			local existing = p.Character:FindFirstChild("NikitaESP")
+			local existing = p.Character:FindFirstChild("DimaESP")
 			if espEnabled and not existing then
-				local hl = Instance.new("Highlight")
-				hl.Name = "NikitaESP"
+				local hl = Instance.new("Highlight", p.Character)
+				hl.Name = "DimaESP"
 				hl.FillColor = Color3.fromRGB(255, 70, 70)
-				hl.Parent = p.Character
 			elseif not espEnabled and existing then
 				existing:Destroy()
 			end
@@ -194,15 +164,14 @@ local function refreshTP()
 	for _, p in ipairs(Players:GetPlayers()) do
 		if p ~= player then
 			count += 1
-			local btn = Instance.new("TextButton")
+			local btn = Instance.new("TextButton", tpList)
 			btn.Size = UDim2.new(1, -6, 0, 24)
 			btn.BackgroundColor3 = Color3.fromRGB(48, 48, 62)
 			btn.Text = "  ТП -> " .. p.DisplayName
-			btn.TextColor3 = Color3.fromRGB(255, 255, 255)
+			btn.TextColor3 = Color3.new(1, 1, 1)
 			btn.TextXAlignment = Enum.TextXAlignment.Left
-			btn.Font = Enum.Font.Gotham
-			btn.TextSize = 11
-			btn.Parent = tpList
+			btn.Font = Enum.Font.SourceSans
+			btn.TextSize = 14
 			btn.MouseButton1Click:Connect(function()
 				local r1 = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
 				local r2 = p.Character and p.Character:FindFirstChild("HumanoidRootPart")
@@ -291,13 +260,13 @@ RunService.RenderStepped:Connect(function(dt)
 	local spd = tonumber(speedBox.Text) or 50
 	local dir = Vector3.zero
 	if UserInputService:IsKeyDown(Enum.KeyCode.W) then dir += camera.CFrame.LookVector end
-if UserInputService:IsKeyDown(Enum.KeyCode.S) then dir -= camera.CFrame.LookVector end
-if UserInputService:IsKeyDown(Enum.KeyCode.A) then dir -= camera.CFrame.RightVector end
-if UserInputService:IsKeyDown(Enum.KeyCode.D) then dir += camera.CFrame.RightVector end
-if UserInputService:IsKeyDown(Enum.KeyCode.Space) then dir += Vector3.new(0, 1, 0) end
-if UserInputService:IsKeyDown(Enum.KeyCode.LeftControl) then dir -= Vector3.new(0, 1, 0) end
-if dir.Magnitude == 0 and hum.MoveDirection.Magnitude > 0 then dir = camera.CFrame.LookVector end
-if dir.Magnitude > 0 then dir = dir.Unit end
-local pos = root.Position + (dir * spd * dt)
-root.CFrame = CFrame.new(pos, pos + camera.CFrame.LookVector)
+	if UserInputService:IsKeyDown(Enum.KeyCode.S) then dir -= camera.CFrame.LookVector end
+	if UserInputService:IsKeyDown(Enum.KeyCode.A) then dir -= camera.CFrame.RightVector end
+	if UserInputService:IsKeyDown(Enum.KeyCode.D) then dir += camera.CFrame.RightVector end
+	if UserInputService:IsKeyDown(Enum.KeyCode.Space) then dir += Vector3.new(0, 1, 0) end
+	if UserInputService:IsKeyDown(Enum.KeyCode.LeftControl) then dir -= Vector3.new(0, 1, 0) end
+	if dir.Magnitude == 0 and hum.MoveDirection.Magnitude > 0 then dir = camera.CFrame.LookVector end
+	if dir.Magnitude > 0 then dir = dir.Unit end
+	local pos = root.Position + (dir * spd * dt)
+	root.CFrame = CFrame.new(pos, pos + camera.CFrame.LookVector)
 end)
