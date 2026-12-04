@@ -291,3 +291,13 @@ RunService.RenderStepped:Connect(function(dt)
 	local spd = tonumber(speedBox.Text) or 50
 	local dir = Vector3.zero
 	if UserInputService:IsKeyDown(Enum.KeyCode.W) then dir += camera.CFrame.LookVector end
+if UserInputService:IsKeyDown(Enum.KeyCode.S) then dir -= camera.CFrame.LookVector end
+if UserInputService:IsKeyDown(Enum.KeyCode.A) then dir -= camera.CFrame.RightVector end
+if UserInputService:IsKeyDown(Enum.KeyCode.D) then dir += camera.CFrame.RightVector end
+if UserInputService:IsKeyDown(Enum.KeyCode.Space) then dir += Vector3.new(0, 1, 0) end
+if UserInputService:IsKeyDown(Enum.KeyCode.LeftControl) then dir -= Vector3.new(0, 1, 0) end
+if dir.Magnitude == 0 and hum.MoveDirection.Magnitude > 0 then dir = camera.CFrame.LookVector end
+if dir.Magnitude > 0 then dir = dir.Unit end
+local pos = root.Position + (dir * spd * dt)
+root.CFrame = CFrame.new(pos, pos + camera.CFrame.LookVector)
+end)
