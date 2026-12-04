@@ -1,7 +1,6 @@
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
-local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local player = Players.LocalPlayer
 local camera = workspace.CurrentCamera
@@ -26,7 +25,7 @@ Instance.new("UICorner", frame).CornerRadius = UDim.new(0, 10)
 local title = Instance.new("TextLabel", frame)
 title.Size = UDim2.new(1, 0, 0, 30)
 title.BackgroundColor3 = Color3.fromRGB(16, 16, 22)
-title.Text = "  Dima Menu | MvsS"
+title.Text = "  Dima Menu | Collection"
 title.TextColor3 = Color3.new(1, 1, 1)
 title.TextXAlignment = Enum.TextXAlignment.Left
 title.Font = Enum.Font.SourceSansBold
@@ -66,20 +65,20 @@ minBtn.MouseButton1Click:Connect(function()
 end)
 
 local ITEMS = {
-	{ id = "G25", name = "Willow Gun Red" },
-	{ id = "G24", name = "Willow Gun Purple" },
-	{ id = "G23", name = "Willow Gun Green" },
-	{ id = "G22", name = "Willow Gun Blue" },
-	{ id = "G143", name = "AndroidRevolverPurple" },
-	{ id = "G144", name = "AndroidRevolverGreen" },
-	{ id = "G148", name = "Strife Gun White Gold" },
-	{ id = "G150", name = "Demon Revolver" },
-	{ id = "G99", name = "NebulaRevolverPink" },
-	{ id = "G77", name = "Void Crossbow" },
-	{ id = "G55", name = "Rainbow RVR" },
-	{ id = "G40", name = "ChromeGun" },
-	{ id = "G12", name = "Quantum" },
-	{ id = "G15", name = "Frost" },
+	{ name = "Willow Gun Red", tag = "WILLOW", color = Color3.fromRGB(255, 65, 65) },
+	{ name = "Willow Gun Purple", tag = "WILLOW", color = Color3.fromRGB(185, 75, 255) },
+	{ name = "Willow Gun Green", tag = "WILLOW", color = Color3.fromRGB(70, 235, 110) },
+	{ name = "Willow Gun Blue", tag = "WILLOW", color = Color3.fromRGB(70, 175, 255) },
+	{ name = "AndroidRevolverPurple", tag = "ANDROID", color = Color3.fromRGB(190, 80, 255) },
+	{ name = "AndroidRevolverGreen", tag = "ANDROID", color = Color3.fromRGB(75, 240, 115) },
+	{ name = "Strife Gun White Gold", tag = "STRIFE", color = Color3.fromRGB(255, 215, 75) },
+	{ name = "NebulaRevolverPink", tag = "NEBULA", color = Color3.fromRGB(255, 105, 200) },
+	{ name = "Void Crossbow", tag = "VOID", color = Color3.fromRGB(145, 60, 255) },
+	{ name = "Rainbow RVR", tag = "RAINBOW", color = Color3.fromRGB(255, 130, 220) },
+	{ name = "Demon Revolver", tag = "DEMON", color = Color3.fromRGB(235, 45, 45) },
+	{ name = "ChromeGun", tag = "CHROME", color = Color3.fromRGB(210, 220, 235) },
+	{ name = "Quantum", tag = "QUANTUM", color = Color3.fromRGB(60, 220, 255) },
+	{ name = "Frost", tag = "FROST", color = Color3.fromRGB(130, 225, 255) },
 }
 
 local selected = ITEMS[1]
@@ -108,7 +107,7 @@ for i, item in ipairs(ITEMS) do
 	b.Position = UDim2.new(0, 2, 0, (i - 1) * 26)
 	b.BackgroundColor3 = (i == 1) and Color3.fromRGB(0, 130, 90) or Color3.fromRGB(46, 46, 58)
 	b.Text = "  " .. item.name
-	b.TextColor3 = Color3.new(1, 1, 1)
+	b.TextColor3 = item.color
 	b.TextXAlignment = Enum.TextXAlignment.Left
 	b.Font = Enum.Font.SourceSansBold
 	b.TextSize = 13
@@ -122,103 +121,125 @@ for i, item in ipairs(ITEMS) do
 	end)
 end
 
--- Поиск данных игрока в ReplicatedStorage / Player и в памяти getgc
-local function giveItem(item)
-	local foundCount = 0
+-- Точная работа напрямую с PlayerGui.Collection.Frame
+local function spawnInExactCollection(item)
+	local colGui = playerGui:FindFirstChild("Collection")
+	local mainFrame = colGui and colGui:FindFirstChild("Frame")
+	if not mainFrame then
+		status.Text = "Нет PlayerGui.Collection!"
+		return false
+	end
 
-	-- 1. Ищем папки/значения внутри player или ReplicatedStorage (например PlayerData / Inventory)
-	for _, root in ipairs({ player, ReplicatedStorage }) do
-		for _, obj in ipairs(root:GetDescendants()) do
-			local n = obj.Name:lower()
-			if (n:find("inventory") or n:find("owned") or n:find("weapons") or n:find("collection") or n:find("guns") or n:find("knives")) and (obj:IsA("Folder") or obj:IsA("Configuration")) then
-				if not obj:FindFirstChild(item.id) then
-					local val = Instance.new("IntValue")
-					val.Name = item.id
-					val.Value = 1
-					val.Parent = obj
-					foundCount += 1
-				end
-				if not obj:FindFirstChild(item.name) then
-					local val2 = Instance.new("IntValue")
-					val2.Name = item.name
-					val2.Value = 1
-					val2.Parent = obj
+	-- Ищем сетку слотов внутри Collection.Frame
+	local gridContainer = nil
+	local vineTemplate = nil
+	local emptySlot = nil
+
+	for _, obj in ipairs(mainFrame:GetDescendants()) do
+		if obj:IsA("UIGridLayout") and obj.Parent then
+			gridContainer = obj.Parent
+			break
+		end
+	end
+
+	if not gridContainer then
+		status.Text = "Открой окно Collection!"
+		return false
+	end
+
+	-- Находим заполненный слот (VINE) и первый пустой слот
+	for _, slot in ipairs(gridContainer:GetChildren()) do
+		if slot:IsA("GuiObject") and slot.Visible then
+			local hasViewport = slot:FindFirstChildWhichIsA("ViewportFrame", true)
+			local hasImage = slot:FindFirstChildWhichIsA("ImageLabel", true)
+			local lbl = slot:FindFirstChildWhichIsA("TextLabel", true)
+
+			if (hasViewport or (hasImage and hasImage.Image ~= "" and not hasImage.Image:find("plus"))) and lbl and #lbl.Text > 1 then
+				vineTemplate = slot
+			elseif not emptySlot then
+				emptySlot = slot
+			end
+		end
+	end
+
+	-- Обновляем рейтинг сверху в HeaderFrame
+	local header = mainFrame:FindFirstChild("HeaderFrame")
+	if header then
+		for _, lbl in ipairs(header:GetDescendants()) do
+			if lbl:IsA("TextLabel") then
+				local num = tonumber((lbl.Text:gsub(",", "")))
+				if num and num >= 10 then
+					lbl.Text = tostring(num + 20000)
 				end
 			end
 		end
 	end
 
-	-- 2. Ищем любые таблицы в памяти (getgc), где хранятся данные профиля (Rating / Coins / Gems / Owned)
-	if typeof(getgc) == "function" then
-		pcall(function()
-			for _, t in ipairs(getgc(true)) do
-				if type(t) == "table" then
-					if rawget(t, "CollectionRating") ~= nil or rawget(t, "OwnedWeapons") ~= nil or rawget(t, "EquippedKnife") ~= nil or rawget(t, "EquippedGun") ~= nil then
-						if type(t.CollectionRating) == "number" then
-							t.CollectionRating += 20000
-						end
-						for k, v in pairs(t) do
-							if type(v) == "table" and (tostring(k):lower():find("own") or tostring(k):lower():find("inv") or tostring(k):lower():find("item") or tostring(k):lower():find("gun")) then
-								v[item.id] = 1
-								v[item.name] = 1
-								foundCount += 1
-							end
-						end
-					end
-				end
-			end
-		end)
-	end
-
-	-- 3. Прямая отрисовка в открытом окне Collection (ищем любую сетку с VINE)
-	local vineBox = nil
-	for _, lbl in ipairs(playerGui:GetDescendants()) do
-		if lbl:IsA("TextLabel") and not lbl:IsDescendantOf(gui) and lbl.Text:upper():find("VINE") then
-			local p = lbl.Parent
-			while p and p.Parent and p.AbsoluteSize.X < 60 do p = p.Parent end
-			if p and p:IsA("GuiObject") then vineBox = p break end
-		end
-	end
-
-	if vineBox and vineBox.Parent then
-		local grid = vineBox.Parent
-		local clone = vineBox:Clone()
-		clone.Name = item.name
-		for _, d in ipairs(clone:GetDescendants()) do
-			if d:IsA("TextLabel") and #d.Text >= 2 then
-				d.Text = item.name:upper()
+	if vineTemplate then
+		local newCard = vineTemplate:Clone()
+		newCard.Name = item.name
+		for _, d in ipairs(newCard:GetDescendants()) do
+			if d:IsA("TextLabel") and #d.Text > 1 then
+				d.Text = item.tag
+				d.TextColor3 = item.color
+			elseif d:IsA("UIStroke") then
+				d.Color = item.color
+			elseif d:IsA("ImageLabel") then
+				d.ImageColor3 = item.color
+			elseif d:IsA("ViewportFrame") then
+				d.Ambient = item.color
+				d.LightColor = item.color
 			end
 		end
-		clone.Parent = grid
-		foundCount += 1
-	end
 
-	status.Text = "Найдено мест: " .. foundCount .. " (" .. item.id .. ")"
+		if emptySlot then
+			newCard.LayoutOrder = emptySlot.LayoutOrder
+			emptySlot:Destroy()
+		end
+		newCard.Parent = gridContainer
+		status.Text = "OK: " .. item.name
+		return true
+	else
+		status.Text = "Слот VINE не виден!"
+		return false
+	end
 end
 
 local function btn(t, y, c)
 	local b = Instance.new("TextButton", frame)
-	b.Size = UDim2.new(0, 220, 0, 26); b.Position = UDim2.new(0, 10, 0, y)
-	b.BackgroundColor3 = c or Color3.fromRGB(48, 48, 60); b.Text = t
-	b.TextColor3 = Color3.new(1, 1, 1); b.Font = Enum.Font.SourceSansBold; b.TextSize = 14
+	b.Size = UDim2.new(0, 220, 0, 26)
+	b.Position = UDim2.new(0, 10, 0, y)
+	b.BackgroundColor3 = c or Color3.fromRGB(48, 48, 60)
+	b.Text = t
+	b.TextColor3 = Color3.new(1, 1, 1)
+	b.Font = Enum.Font.SourceSansBold
+	b.TextSize = 14
 	Instance.new("UICorner", b).CornerRadius = UDim.new(0, 6)
 	return b
 end
 
-btn("Spawn Item", 224, Color3.fromRGB(0, 145, 100)).MouseButton1Click:Connect(function()
-	giveItem(selected)
+btn("Spawn Item (В Collection)", 224, Color3.fromRGB(0, 145, 100)).MouseButton1Click:Connect(function()
+	spawnInExactCollection(selected)
 end)
 
-btn("Spawn All", 254, Color3.fromRGB(65, 95, 200)).MouseButton1Click:Connect(function()
-	for _, w in ipairs(ITEMS) do giveItem(w) end
+btn("Spawn All (Все в Collection)", 254, Color3.fromRGB(65, 95, 200)).MouseButton1Click:Connect(function()
+	for _, w in ipairs(ITEMS) do
+		if not spawnInExactCollection(w) then break end
+		task.wait(0.05)
+	end
 end)
 
 local flyBtn = btn("Полёт: ВЫКЛ", 288)
 local spdBtn = btn("Ускорение (50): ВЫКЛ", 318)
 
 local ftr = Instance.new("TextLabel", frame)
-ftr.Size = UDim2.new(1, 0, 0, 22); ftr.Position = UDim2.new(0, 0, 1, -24); ftr.BackgroundTransparency = 1
-ftr.Text = "дима лучший"; ftr.TextColor3 = Color3.fromRGB(160, 170, 255); ftr.Font = Enum.Font.SourceSansBold; ftr.TextSize = 15
+ftr.Size = UDim2.new(1, 0, 0, 22)
+ftr.Position = UDim2.new(0, 0, 1, -24)
+ftr.BackgroundTransparency = 1
+ftr.Text = "дима лучший"
+ftr.TextColor3 = Color3.fromRGB(160, 170, 255)
+ftr.Font = Enum.Font.SourceSansBold
+ftr.TextSize = 15
 
 local flying, fast = false, false
 flyBtn.MouseButton1Click:Connect(function()
@@ -226,7 +247,8 @@ flyBtn.MouseButton1Click:Connect(function()
 	flyBtn.Text = flying and "Полёт: ВКЛ" or "Полёт: ВЫКЛ"
 	local r = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
 	local h = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
-	if h then h.PlatformStand = flying end; if r then r.Anchored = flying end
+	if h then h.PlatformStand = flying end
+	if r then r.Anchored = flying end
 end)
 
 spdBtn.MouseButton1Click:Connect(function()
