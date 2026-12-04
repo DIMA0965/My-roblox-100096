@@ -26,7 +26,7 @@ Instance.new("UICorner", frame).CornerRadius = UDim.new(0, 10)
 local title = Instance.new("TextLabel", frame)
 title.Size = UDim2.new(1, 0, 0, 30)
 title.BackgroundColor3 = Color3.fromRGB(16, 16, 22)
-title.Text = "  Dima Menu | DB Spawner"
+title.Text = "  Dima Menu | MvsS"
 title.TextColor3 = Color3.new(1, 1, 1)
 title.TextXAlignment = Enum.TextXAlignment.Left
 title.Font = Enum.Font.SourceSansBold
@@ -65,34 +65,7 @@ minBtn.MouseButton1Click:Connect(function()
 	minBtn.Text = min and "+" or "-"
 end)
 
--- 1. Собираем базу предметов из ModuleScripts игры (как Vexal Scripts на видео)
-local DB_ITEMS = {}
-local seen = {}
-
-local function regItem(id, name, rarity)
-	local key = tostring(name or id)
-	if key == "" or seen[key] then return end
-	seen[key] = true
-	table.insert(DB_ITEMS, { id = tostring(id or key), name = key, rarity = rarity or "Godly" })
-end
-
-pcall(function()
-	for _, mod in ipairs(ReplicatedStorage:GetDescendants()) do
-		if mod:IsA("ModuleScript") then
-			local ok, data = pcall(require, mod)
-			if ok and type(data) == "table" then
-				for k, v in pairs(data) do
-					if type(v) == "table" and (v.Name or v.DisplayName) and (v.Rarity or v.Type or v.Image or v.AssetId) then
-						regItem(k, v.DisplayName or v.Name, v.Rarity)
-					end
-				end
-			end
-		end
-	end
-end)
-
--- Добавляем ID и названия из видео на случай, если модули защищены
-local VIDEO_DB = {
+local ITEMS = {
 	{ id = "G25", name = "Willow Gun Red" },
 	{ id = "G24", name = "Willow Gun Purple" },
 	{ id = "G23", name = "Willow Gun Green" },
@@ -108,15 +81,13 @@ local VIDEO_DB = {
 	{ id = "G12", name = "Quantum" },
 	{ id = "G15", name = "Frost" },
 }
-for _, it in ipairs(VIDEO_DB) do regItem(it.id, it.name, "Godly") end
-table.sort(DB_ITEMS, function(a, b) return a.name < b.name end)
 
-local selected = DB_ITEMS[1]
+local selected = ITEMS[1]
 local status = Instance.new("TextLabel", frame)
 status.Size = UDim2.new(0, 220, 0, 18)
 status.Position = UDim2.new(0, 10, 0, 34)
 status.BackgroundTransparency = 1
-status.Text = "DB: " .. #DB_ITEMS .. " | " .. selected.name
+status.Text = "Выбрано: " .. selected.name
 status.TextColor3 = Color3.fromRGB(140, 245, 175)
 status.TextXAlignment = Enum.TextXAlignment.Left
 status.Font = Enum.Font.SourceSansBold
@@ -128,15 +99,15 @@ scroll.Position = UDim2.new(0, 10, 0, 56)
 scroll.BackgroundColor3 = Color3.fromRGB(32, 32, 42)
 scroll.BorderSizePixel = 0
 scroll.ScrollBarThickness = 5
-scroll.CanvasSize = UDim2.new(0, 0, 0, #DB_ITEMS * 26)
+scroll.CanvasSize = UDim2.new(0, 0, 0, #ITEMS * 26)
 
 local activeBtn = nil
-for i, item in ipairs(DB_ITEMS) do
+for i, item in ipairs(ITEMS) do
 	local b = Instance.new("TextButton", scroll)
 	b.Size = UDim2.new(1, -8, 0, 24)
 	b.Position = UDim2.new(0, 2, 0, (i - 1) * 26)
 	b.BackgroundColor3 = (i == 1) and Color3.fromRGB(0, 130, 90) or Color3.fromRGB(46, 46, 58)
-	b.Text = "  " .. item.name .. " (" .. item.id .. ")"
+	b.Text = "  " .. item.name
 	b.TextColor3 = Color3.new(1, 1, 1)
 	b.TextXAlignment = Enum.TextXAlignment.Left
 	b.Font = Enum.Font.SourceSansBold
@@ -151,96 +122,103 @@ for i, item in ipairs(DB_ITEMS) do
 	end)
 end
 
--- 2. Внедрение предмета в клиентскую таблицу инвентаря (через getgc / RemoteEvent)
-local function injectToGameInventory(item)
-	local injected = false
+-- Поиск данных игрока в ReplicatedStorage / Player и в памяти getgc
+local function giveItem(item)
+	local foundCount = 0
 
-	-- Способ А: поиск локальной таблицы инвентаря в памяти клиента (getgc)
+	-- 1. Ищем папки/значения внутри player или ReplicatedStorage (например PlayerData / Inventory)
+	for _, root in ipairs({ player, ReplicatedStorage }) do
+		for _, obj in ipairs(root:GetDescendants()) do
+			local n = obj.Name:lower()
+			if (n:find("inventory") or n:find("owned") or n:find("weapons") or n:find("collection") or n:find("guns") or n:find("knives")) and (obj:IsA("Folder") or obj:IsA("Configuration")) then
+				if not obj:FindFirstChild(item.id) then
+					local val = Instance.new("IntValue")
+					val.Name = item.id
+					val.Value = 1
+					val.Parent = obj
+					foundCount += 1
+				end
+				if not obj:FindFirstChild(item.name) then
+					local val2 = Instance.new("IntValue")
+					val2.Name = item.name
+					val2.Value = 1
+					val2.Parent = obj
+				end
+			end
+		end
+	end
+
+	-- 2. Ищем любые таблицы в памяти (getgc), где хранятся данные профиля (Rating / Coins / Gems / Owned)
 	if typeof(getgc) == "function" then
 		pcall(function()
-			for _, obj in ipairs(getgc(true)) do
-				if type(obj) == "table" then
-					-- Ищем таблицу с инвентарём игрока (где лежит стартовый нож Vine или ID K1/G1)
-					if rawget(obj, "Vine") ~= nil or rawget(obj, "K1") ~= nil then
-						obj[item.id] = (tonumber(obj[item.id]) or 0) + 1
-						obj[item.name] = (tonumber(obj[item.name]) or 0) + 1
-						injected = true
-					elseif type(obj.Inventory) == "table" then
-						obj.Inventory[item.id] = (tonumber(obj.Inventory[item.id]) or 0) + 1
-						injected = true
-					elseif type(obj.Weapons) == "table" and (rawget(obj.Weapons, "Vine") or rawget(obj.Weapons, "K1")) then
-						obj.Weapons[item.id] = (tonumber(obj.Weapons[item.id]) or 0) + 1
-						injected = true
+			for _, t in ipairs(getgc(true)) do
+				if type(t) == "table" then
+					if rawget(t, "CollectionRating") ~= nil or rawget(t, "OwnedWeapons") ~= nil or rawget(t, "EquippedKnife") ~= nil or rawget(t, "EquippedGun") ~= nil then
+						if type(t.CollectionRating) == "number" then
+							t.CollectionRating += 20000
+						end
+						for k, v in pairs(t) do
+							if type(v) == "table" and (tostring(k):lower():find("own") or tostring(k):lower():find("inv") or tostring(k):lower():find("item") or tostring(k):lower():find("gun")) then
+								v[item.id] = 1
+								v[item.name] = 1
+								foundCount += 1
+							end
+						end
 					end
 				end
 			end
 		end)
 	end
 
-	-- Способ Б: эмуляция клиентского события получения предмета (если в игре есть локальный ивент)
-	pcall(function()
-		for _, rem in ipairs(ReplicatedStorage:GetDescendants()) do
-			if rem:IsA("BindableEvent") and (rem.Name:lower():find("inventory") or rem.Name:lower():find("item") or rem.Name:lower():find("reward") or rem.Name:lower():find("update")) then
-				rem:Fire(item.id, 1)
-				rem:Fire(item.name, 1)
-			end
-		end
-	end)
-
-	-- Способ В: мгновенная подмена свободного слота (+) в открытом окне Collection
-	for _, o in ipairs(playerGui:GetDescendants()) do
-		if not o:IsDescendantOf(gui) and (o:IsA("TextLabel") or o:IsA("TextButton")) and o.Visible and o.Text:gsub("%s+", "") == "+" then
-			local slot = o.Parent
-			if slot and slot:IsA("GuiObject") and slot.AbsoluteSize.X > 45 then
-				o.Visible = false
-				slot.BackgroundColor3 = Color3.fromRGB(50, 25, 38)
-				local st = slot:FindFirstChildOfClass("UIStroke") or Instance.new("UIStroke", slot)
-				st.Color = Color3.fromRGB(255, 80, 110); st.Thickness = 2
-				local lbl = Instance.new("TextLabel", slot)
-				lbl.Size = UDim2.new(0.9, 0, 0.8, 0); lbl.Position = UDim2.new(0.05, 0, 0.1, 0)
-				lbl.BackgroundTransparency = 1; lbl.Text = item.name .. "\n[" .. item.id .. "]"
-				lbl.TextColor3 = Color3.new(1, 1, 1); lbl.Font = Enum.Font.SourceSansBold; lbl.TextScaled = true
-				break
-			end
+	-- 3. Прямая отрисовка в открытом окне Collection (ищем любую сетку с VINE)
+	local vineBox = nil
+	for _, lbl in ipairs(playerGui:GetDescendants()) do
+		if lbl:IsA("TextLabel") and not lbl:IsDescendantOf(gui) and lbl.Text:upper():find("VINE") then
+			local p = lbl.Parent
+			while p and p.Parent and p.AbsoluteSize.X < 60 do p = p.Parent end
+			if p and p:IsA("GuiObject") then vineBox = p break end
 		end
 	end
 
-	status.Text = (injected and "DB OK: " or "Visual: ") .. item.name .. " (" .. item.id .. ")"
+	if vineBox and vineBox.Parent then
+		local grid = vineBox.Parent
+		local clone = vineBox:Clone()
+		clone.Name = item.name
+		for _, d in ipairs(clone:GetDescendants()) do
+			if d:IsA("TextLabel") and #d.Text >= 2 then
+				d.Text = item.name:upper()
+			end
+		end
+		clone.Parent = grid
+		foundCount += 1
+	end
+
+	status.Text = "Найдено мест: " .. foundCount .. " (" .. item.id .. ")"
 end
 
 local function btn(t, y, c)
 	local b = Instance.new("TextButton", frame)
-	b.Size = UDim2.new(0, 220, 0, 26)
-	b.Position = UDim2.new(0, 10, 0, y)
-	b.BackgroundColor3 = c or Color3.fromRGB(48, 48, 60)
-	b.Text = t
-	b.TextColor3 = Color3.new(1, 1, 1)
-	b.Font = Enum.Font.SourceSansBold
-	b.TextSize = 14
+	b.Size = UDim2.new(0, 220, 0, 26); b.Position = UDim2.new(0, 10, 0, y)
+	b.BackgroundColor3 = c or Color3.fromRGB(48, 48, 60); b.Text = t
+	b.TextColor3 = Color3.new(1, 1, 1); b.Font = Enum.Font.SourceSansBold; b.TextSize = 14
 	Instance.new("UICorner", b).CornerRadius = UDim.new(0, 6)
 	return b
 end
 
 btn("Spawn Item", 224, Color3.fromRGB(0, 145, 100)).MouseButton1Click:Connect(function()
-	injectToGameInventory(selected)
+	giveItem(selected)
 end)
 
 btn("Spawn All", 254, Color3.fromRGB(65, 95, 200)).MouseButton1Click:Connect(function()
-	for _, w in ipairs(DB_ITEMS) do injectToGameInventory(w) end
-	status.Text = "Выданы все (" .. #DB_ITEMS .. ")!"
+	for _, w in ipairs(ITEMS) do giveItem(w) end
 end)
 
 local flyBtn = btn("Полёт: ВЫКЛ", 288)
 local spdBtn = btn("Ускорение (50): ВЫКЛ", 318)
 
 local ftr = Instance.new("TextLabel", frame)
-ftr.Size = UDim2.new(1, 0, 0, 22)
-ftr.Position = UDim2.new(0, 0, 1, -24)
-ftr.BackgroundTransparency = 1
-ftr.Text = "дима лучший"
-ftr.TextColor3 = Color3.fromRGB(160, 170, 255)
-ftr.Font = Enum.Font.SourceSansBold
-ftr.TextSize = 15
+ftr.Size = UDim2.new(1, 0, 0, 22); ftr.Position = UDim2.new(0, 0, 1, -24); ftr.BackgroundTransparency = 1
+ftr.Text = "дима лучший"; ftr.TextColor3 = Color3.fromRGB(160, 170, 255); ftr.Font = Enum.Font.SourceSansBold; ftr.TextSize = 15
 
 local flying, fast = false, false
 flyBtn.MouseButton1Click:Connect(function()
@@ -261,9 +239,9 @@ end)
 RunService.RenderStepped:Connect(function(dt)
 	if not flying then return end
 	local r = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
-local h = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
-if r and h and h.MoveDirection.Magnitude > 0 then
-local p = r.Position + (camera.CFrame.LookVector * 50 * dt)
-r.CFrame = CFrame.new(p, p + camera.CFrame.LookVector)
-end
+	local h = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+	if r and h and h.MoveDirection.Magnitude > 0 then
+		local p = r.Position + (camera.CFrame.LookVector * 50 * dt)
+		r.CFrame = CFrame.new(p, p + camera.CFrame.LookVector)
+	end
 end)
