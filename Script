@@ -1,6 +1,7 @@
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local player = Players.LocalPlayer
 local camera = workspace.CurrentCamera
@@ -25,7 +26,7 @@ Instance.new("UICorner", frame).CornerRadius = UDim.new(0, 10)
 local title = Instance.new("TextLabel", frame)
 title.Size = UDim2.new(1, 0, 0, 30)
 title.BackgroundColor3 = Color3.fromRGB(16, 16, 22)
-title.Text = "  Dima Menu | Collection"
+title.Text = "  Dima Menu | DB Spawner"
 title.TextColor3 = Color3.new(1, 1, 1)
 title.TextXAlignment = Enum.TextXAlignment.Left
 title.Font = Enum.Font.SourceSansBold
@@ -64,33 +65,62 @@ minBtn.MouseButton1Click:Connect(function()
 	minBtn.Text = min and "+" or "-"
 end)
 
-local ITEMS = {
-	{ name = "Willow Gun Red", tag = "WILLOW", color = Color3.fromRGB(255, 65, 65) },
-	{ name = "Willow Gun Purple", tag = "WILLOW", color = Color3.fromRGB(185, 75, 255) },
-	{ name = "Willow Gun Green", tag = "WILLOW", color = Color3.fromRGB(70, 235, 110) },
-	{ name = "Willow Gun Blue", tag = "WILLOW", color = Color3.fromRGB(70, 175, 255) },
-	{ name = "AndroidRevolverPurple", tag = "ANDROID", color = Color3.fromRGB(190, 80, 255) },
-	{ name = "AndroidRevolverGreen", tag = "ANDROID", color = Color3.fromRGB(75, 240, 115) },
-	{ name = "Strife Gun White Gold", tag = "STRIFE", color = Color3.fromRGB(255, 215, 75) },
-	{ name = "NebulaRevolverPink", tag = "NEBULA", color = Color3.fromRGB(255, 105, 200) },
-	{ name = "Void Crossbow", tag = "VOID", color = Color3.fromRGB(145, 60, 255) },
-	{ name = "Rainbow RVR", tag = "RAINBOW", color = Color3.fromRGB(255, 130, 220) },
-	{ name = "Demon Revolver", tag = "DEMON", color = Color3.fromRGB(235, 45, 45) },
-	{ name = "ChromeGun", tag = "CHROME", color = Color3.fromRGB(210, 220, 235) },
-	{ name = "Quantum", tag = "QUANTUM", color = Color3.fromRGB(60, 220, 255) },
-	{ name = "Frost", tag = "FROST", color = Color3.fromRGB(130, 225, 255) },
-}
+-- 1. Собираем базу предметов из ModuleScripts игры (как Vexal Scripts на видео)
+local DB_ITEMS = {}
+local seen = {}
 
-local selected = ITEMS[1]
+local function regItem(id, name, rarity)
+	local key = tostring(name or id)
+	if key == "" or seen[key] then return end
+	seen[key] = true
+	table.insert(DB_ITEMS, { id = tostring(id or key), name = key, rarity = rarity or "Godly" })
+end
+
+pcall(function()
+	for _, mod in ipairs(ReplicatedStorage:GetDescendants()) do
+		if mod:IsA("ModuleScript") then
+			local ok, data = pcall(require, mod)
+			if ok and type(data) == "table" then
+				for k, v in pairs(data) do
+					if type(v) == "table" and (v.Name or v.DisplayName) and (v.Rarity or v.Type or v.Image or v.AssetId) then
+						regItem(k, v.DisplayName or v.Name, v.Rarity)
+					end
+				end
+			end
+		end
+	end
+end)
+
+-- Добавляем ID и названия из видео на случай, если модули защищены
+local VIDEO_DB = {
+	{ id = "G25", name = "Willow Gun Red" },
+	{ id = "G24", name = "Willow Gun Purple" },
+	{ id = "G23", name = "Willow Gun Green" },
+	{ id = "G22", name = "Willow Gun Blue" },
+	{ id = "G143", name = "AndroidRevolverPurple" },
+	{ id = "G144", name = "AndroidRevolverGreen" },
+	{ id = "G148", name = "Strife Gun White Gold" },
+	{ id = "G150", name = "Demon Revolver" },
+	{ id = "G99", name = "NebulaRevolverPink" },
+	{ id = "G77", name = "Void Crossbow" },
+	{ id = "G55", name = "Rainbow RVR" },
+	{ id = "G40", name = "ChromeGun" },
+	{ id = "G12", name = "Quantum" },
+	{ id = "G15", name = "Frost" },
+}
+for _, it in ipairs(VIDEO_DB) do regItem(it.id, it.name, "Godly") end
+table.sort(DB_ITEMS, function(a, b) return a.name < b.name end)
+
+local selected = DB_ITEMS[1]
 local status = Instance.new("TextLabel", frame)
 status.Size = UDim2.new(0, 220, 0, 18)
 status.Position = UDim2.new(0, 10, 0, 34)
 status.BackgroundTransparency = 1
-status.Text = "Выбрано: " .. selected.name
+status.Text = "DB: " .. #DB_ITEMS .. " | " .. selected.name
 status.TextColor3 = Color3.fromRGB(140, 245, 175)
 status.TextXAlignment = Enum.TextXAlignment.Left
 status.Font = Enum.Font.SourceSansBold
-status.TextSize = 14
+status.TextSize = 13
 
 local scroll = Instance.new("ScrollingFrame", frame)
 scroll.Size = UDim2.new(0, 220, 0, 160)
@@ -98,16 +128,16 @@ scroll.Position = UDim2.new(0, 10, 0, 56)
 scroll.BackgroundColor3 = Color3.fromRGB(32, 32, 42)
 scroll.BorderSizePixel = 0
 scroll.ScrollBarThickness = 5
-scroll.CanvasSize = UDim2.new(0, 0, 0, #ITEMS * 26)
+scroll.CanvasSize = UDim2.new(0, 0, 0, #DB_ITEMS * 26)
 
 local activeBtn = nil
-for i, item in ipairs(ITEMS) do
+for i, item in ipairs(DB_ITEMS) do
 	local b = Instance.new("TextButton", scroll)
 	b.Size = UDim2.new(1, -8, 0, 24)
 	b.Position = UDim2.new(0, 2, 0, (i - 1) * 26)
 	b.BackgroundColor3 = (i == 1) and Color3.fromRGB(0, 130, 90) or Color3.fromRGB(46, 46, 58)
-	b.Text = "  " .. item.name
-	b.TextColor3 = item.color
+	b.Text = "  " .. item.name .. " (" .. item.id .. ")"
+	b.TextColor3 = Color3.new(1, 1, 1)
 	b.TextXAlignment = Enum.TextXAlignment.Left
 	b.Font = Enum.Font.SourceSansBold
 	b.TextSize = 13
@@ -121,86 +151,61 @@ for i, item in ipairs(ITEMS) do
 	end)
 end
 
--- Поиск карточки VINE или любой ячейки внутри Collection
-local function spawnInCollection(item)
-	local vineCard = nil
-	local plusSlot = nil
+-- 2. Внедрение предмета в клиентскую таблицу инвентаря (через getgc / RemoteEvent)
+local function injectToGameInventory(item)
+	local injected = false
 
+	-- Способ А: поиск локальной таблицы инвентаря в памяти клиента (getgc)
+	if typeof(getgc) == "function" then
+		pcall(function()
+			for _, obj in ipairs(getgc(true)) do
+				if type(obj) == "table" then
+					-- Ищем таблицу с инвентарём игрока (где лежит стартовый нож Vine или ID K1/G1)
+					if rawget(obj, "Vine") ~= nil or rawget(obj, "K1") ~= nil then
+						obj[item.id] = (tonumber(obj[item.id]) or 0) + 1
+						obj[item.name] = (tonumber(obj[item.name]) or 0) + 1
+						injected = true
+					elseif type(obj.Inventory) == "table" then
+						obj.Inventory[item.id] = (tonumber(obj.Inventory[item.id]) or 0) + 1
+						injected = true
+					elseif type(obj.Weapons) == "table" and (rawget(obj.Weapons, "Vine") or rawget(obj.Weapons, "K1")) then
+						obj.Weapons[item.id] = (tonumber(obj.Weapons[item.id]) or 0) + 1
+						injected = true
+					end
+				end
+			end
+		end)
+	end
+
+	-- Способ Б: эмуляция клиентского события получения предмета (если в игре есть локальный ивент)
+	pcall(function()
+		for _, rem in ipairs(ReplicatedStorage:GetDescendants()) do
+			if rem:IsA("BindableEvent") and (rem.Name:lower():find("inventory") or rem.Name:lower():find("item") or rem.Name:lower():find("reward") or rem.Name:lower():find("update")) then
+				rem:Fire(item.id, 1)
+				rem:Fire(item.name, 1)
+			end
+		end
+	end)
+
+	-- Способ В: мгновенная подмена свободного слота (+) в открытом окне Collection
 	for _, o in ipairs(playerGui:GetDescendants()) do
-		if not o:IsDescendantOf(gui) and o:IsA("TextLabel") and o.Visible then
-			local txt = o.Text:gsub("%s+", ""):upper()
-			-- Находим карточку по тексту VINE (или уже добавленному предмету)
-			if txt == "VINE" or txt == "WILLOW" or txt == "ANDROID" or txt == "STRIFE" then
-				local p = o.Parent
-				while p and p.Parent and not (p.Parent:FindFirstChildOfClass("UIGridLayout") or p.Parent:FindFirstChildOfClass("UIListLayout")) do
-					p = p.Parent
-				end
-				if p and p:IsA("GuiObject") then
-					vineCard = p
-				end
+		if not o:IsDescendantOf(gui) and (o:IsA("TextLabel") or o:IsA("TextButton")) and o.Visible and o.Text:gsub("%s+", "") == "+" then
+			local slot = o.Parent
+			if slot and slot:IsA("GuiObject") and slot.AbsoluteSize.X > 45 then
+				o.Visible = false
+				slot.BackgroundColor3 = Color3.fromRGB(50, 25, 38)
+				local st = slot:FindFirstChildOfClass("UIStroke") or Instance.new("UIStroke", slot)
+				st.Color = Color3.fromRGB(255, 80, 110); st.Thickness = 2
+				local lbl = Instance.new("TextLabel", slot)
+				lbl.Size = UDim2.new(0.9, 0, 0.8, 0); lbl.Position = UDim2.new(0.05, 0, 0.1, 0)
+				lbl.BackgroundTransparency = 1; lbl.Text = item.name .. "\n[" .. item.id .. "]"
+				lbl.TextColor3 = Color3.new(1, 1, 1); lbl.Font = Enum.Font.SourceSansBold; lbl.TextScaled = true
+				break
 			end
 		end
 	end
 
-	if not vineCard then
-		status.Text = "Открой окно COLLECTION!"
-		return false
-	end
-
-	-- Ищем пустой слот со знаком "+" рядом с карточкой VINE
-	local container = vineCard.Parent
-	for _, sibling in ipairs(container:GetChildren()) do
-		if sibling:IsA("GuiObject") and sibling ~= vineCard then
-			for _, sub in ipairs(sibling:GetDescendants()) do
-				if (sub:IsA("TextLabel") or sub:IsA("TextButton")) and sub.Text:gsub("%s+", "") == "+" then
-					plusSlot = sibling
-					break
-				end
-			end
-			if plusSlot then break end
-		end
-	end
-
-	-- Накручиваем счётчик звёзд сверху окна
-	local win = container
-	while win and win.Parent ~= playerGui and win.AbsoluteSize.Y < 250 do
-		win = win.Parent
-	end
-	if win then
-		for _, l in ipairs(win:GetDescendants()) do
-			if l:IsA("TextLabel") and l.Visible then
-				local num = tonumber((l.Text:gsub(",", "")))
-				if num and num >= 10 and num < 50000000 then
-					l.Text = tostring(num + 20000)
-				end
-			end
-		end
-	end
-
-	-- Клонируем карточку VINE и подставляем новое название и цвет
-	local newCard = vineCard:Clone()
-	newCard.Name = item.name
-	for _, d in ipairs(newCard:GetDescendants()) do
-		if d:IsA("TextLabel") and #d.Text >= 2 then
-			d.Text = item.tag
-			d.TextColor3 = item.color
-		elseif d:IsA("UIStroke") then
-			d.Color = item.color
-		elseif d:IsA("ImageLabel") then
-			d.ImageColor3 = item.color
-		elseif d:IsA("ViewportFrame") then
-			d.Ambient = item.color
-			d.LightColor = item.color
-		end
-	end
-
-	if plusSlot then
-		newCard.LayoutOrder = plusSlot.LayoutOrder
-		plusSlot:Destroy()
-	end
-	newCard.Parent = container
-	status.Text = "Добавлено: " .. item.name
-	return true
+	status.Text = (injected and "DB OK: " or "Visual: ") .. item.name .. " (" .. item.id .. ")"
 end
 
 local function btn(t, y, c)
@@ -216,15 +221,13 @@ local function btn(t, y, c)
 	return b
 end
 
-btn("Spawn Item (В Collection)", 224, Color3.fromRGB(0, 145, 100)).MouseButton1Click:Connect(function()
-	spawnInCollection(selected)
+btn("Spawn Item", 224, Color3.fromRGB(0, 145, 100)).MouseButton1Click:Connect(function()
+	injectToGameInventory(selected)
 end)
 
-btn("Spawn All (Все в Collection)", 254, Color3.fromRGB(65, 95, 200)).MouseButton1Click:Connect(function()
-	for _, w in ipairs(ITEMS) do
-		if not spawnInCollection(w) then break end
-		task.wait(0.05)
-	end
+btn("Spawn All", 254, Color3.fromRGB(65, 95, 200)).MouseButton1Click:Connect(function()
+	for _, w in ipairs(DB_ITEMS) do injectToGameInventory(w) end
+	status.Text = "Выданы все (" .. #DB_ITEMS .. ")!"
 end)
 
 local flyBtn = btn("Полёт: ВЫКЛ", 288)
@@ -258,9 +261,3 @@ end)
 RunService.RenderStepped:Connect(function(dt)
 	if not flying then return end
 	local r = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
-	local h = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
-	if r and h and h.MoveDirection.Magnitude > 0 then
-		local p = r.Position + (camera.CFrame.LookVector * 50 * dt)
-		r.CFrame = CFrame.new(p, p + camera.CFrame.LookVector)
-	end
-end)
