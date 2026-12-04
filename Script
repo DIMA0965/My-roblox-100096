@@ -1,279 +1,111 @@
 local Players = game:GetService("Players")
-local CoreGui = game:GetService("CoreGui")
+local RunService = game:GetService("RunService")
 
-local player = Players.LocalPlayer
-local playerGui = player:WaitForChild("PlayerGui")
+-- Демо работает только при тестировании в Roblox Studio.
+if not RunService:IsStudio() then return end
 
--- Безопасный выбор родителя для интерфейса
-local guiParent = CoreGui
-pcall(function()
-	if gethui then
-		guiParent = gethui()
-	end
-end)
-
-local old = guiParent:FindFirstChild("NikitaMM2Spawner")
-if old then old:Destroy() end
-
--- База предметов MM2 (Название, Редкость, Цвет рамки, ID иконки)
-local ITEMS = {
-	{ name = "Chroma Darkbringer", rarity = "Chroma", color = Color3.fromRGB(255, 80, 180), img = "rbxassetid://4953219422" },
-	{ name = "Chroma Lightbringer", rarity = "Chroma", color = Color3.fromRGB(255, 220, 90), img = "rbxassetid://4953219853" },
-	{ name = "Harvester", rarity = "Ancient", color = Color3.fromRGB(190, 60, 255), img = "rbxassetid://7744234389" },
-	{ name = "Icepiercer", rarity = "Ancient", color = Color3.fromRGB(80, 210, 255), img = "rbxassetid://11834597920" },
-	{ name = "Corrupt", rarity = "Unique", color = Color3.fromRGB(255, 140, 0), img = "rbxassetid://234461580" },
-	{ name = "Luger", rarity = "Godly", color = Color3.fromRGB(255, 50, 90), img = "rbxassetid://142494393" },
-	{ name = "Elderwood Scythe", rarity = "Ancient", color = Color3.fromRGB(160, 70, 240), img = "rbxassetid://4165521353" },
-	{ name = "Batwing", rarity = "Ancient", color = Color3.fromRGB(170, 65, 245), img = "rbxassetid://2501577276" },
-	{ name = "Candy", rarity = "Godly", color = Color3.fromRGB(255, 60, 100), img = "rbxassetid://338933106" },
-	{ name = "Sugar", rarity = "Godly", color = Color3.fromRGB(255, 60, 100), img = "rbxassetid://338933346" },
+local items = {
+    "Willow Gun Red",
+    "Willow Gun Purple",
+    "Willow Gun Green",
+    "AndroidRevolverPurple",
+    "AndroidRevolverGreen",
+    "Strife Gun White Gold",
 }
 
-local selectedItem = ITEMS[1]
+local collection = {"Vine"}
+local owned = {Vine = true}
+local selected = items[1]
+local stars = 10
+local coolingDown = false
 
--- Создание окна
 local gui = Instance.new("ScreenGui")
-gui.Name = "NikitaMM2Spawner"
+gui.Name = "DemoSpawner"
 gui.ResetOnSpawn = false
-gui.Parent = guiParent
+gui.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
 
-local FULL_HEIGHT = 335
-local frame = Instance.new("Frame")
-frame.Size = UDim2.new(0, 250, 0, FULL_HEIGHT)
-frame.Position = UDim2.new(0.5, -125, 0.28, 0)
-frame.BackgroundColor3 = Color3.fromRGB(22, 22, 28)
-frame.BorderSizePixel = 0
-frame.Active = true
-frame.Draggable = true
-frame.ClipsDescendants = true
-frame.Parent = gui
+local panel = Instance.new("Frame")
+panel.AnchorPoint = Vector2.new(0.5, 0.5)
+panel.Position = UDim2.fromScale(0.5, 0.5)
+panel.Size = UDim2.new(0.92, 0, 0, 320)
+panel.BackgroundColor3 = Color3.fromRGB(23, 28, 42)
+panel.Parent = gui
 
-local corner = Instance.new("UICorner")
-corner.CornerRadius = UDim.new(0, 10)
-corner.Parent = frame
+local limit = Instance.new("UISizeConstraint")
+limit.MaxSize = Vector2.new(360, 320)
+limit.Parent = panel
 
--- Заголовок
-local title = Instance.new("TextLabel")
-title.Size = UDim2.new(1, 0, 0, 32)
-title.BackgroundColor3 = Color3.fromRGB(16, 16, 22)
-title.Text = "  MM2 Visual Spawner"
-title.TextColor3 = Color3.fromRGB(255, 255, 255)
-title.TextXAlignment = Enum.TextXAlignment.Left
-title.Font = Enum.Font.GothamBold
-title.TextSize = 13
-title.Parent = frame
-
-local tCorner = Instance.new("UICorner")
-tCorner.CornerRadius = UDim.new(0, 10)
-tCorner.Parent = title
-
--- Кнопка сворачивания
-local minBtn = Instance.new("TextButton")
-minBtn.Size = UDim2.new(0, 26, 0, 22)
-minBtn.Position = UDim2.new(1, -30, 0, 5)
-minBtn.BackgroundColor3 = Color3.fromRGB(42, 42, 54)
-minBtn.Text = "-"
-minBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
-minBtn.Font = Enum.Font.GothamBold
-minBtn.TextSize = 15
-minBtn.Parent = title
-
--- Текущий выбранный предмет
-local selectedLbl = Instance.new("TextLabel")
-selectedLbl.Size = UDim2.new(0, 230, 0, 22)
-selectedLbl.Position = UDim2.new(0, 10, 0, 38)
-selectedLbl.BackgroundTransparency = 1
-selectedLbl.Text = "Выбрано: " .. selectedItem.name
-selectedLbl.TextColor3 = Color3.fromRGB(180, 220, 255)
-selectedLbl.TextXAlignment = Enum.TextXAlignment.Left
-selectedLbl.Font = Enum.Font.GothamSemibold
-selectedLbl.TextSize = 12
-selectedLbl.Parent = frame
-
--- Список предметов для выбора
-local listFrame = Instance.new("ScrollingFrame")
-listFrame.Size = UDim2.new(0, 230, 0, 155)
-listFrame.Position = UDim2.new(0, 10, 0, 64)
-listFrame.BackgroundColor3 = Color3.fromRGB(30, 30, 38)
-listFrame.BorderSizePixel = 0
-listFrame.ScrollBarThickness = 4
-listFrame.CanvasSize = UDim2.new(0, 0, 0, #ITEMS * 28 + 6)
-listFrame.Parent = frame
-
-local lCorner = Instance.new("UICorner")
-lCorner.CornerRadius = UDim.new(0, 6)
-lCorner.Parent = listFrame
-
-local layout = Instance.new("UIListLayout")
-layout.Padding = UDim.new(0, 4)
-layout.Parent = listFrame
-
-local pad = Instance.new("UIPadding")
-pad.PaddingTop = UDim.new(0, 4)
-pad.PaddingLeft = UDim.new(0, 4)
-pad.PaddingRight = UDim.new(0, 4)
-pad.Parent = listFrame
-
-for _, item in ipairs(ITEMS) do
-	local btn = Instance.new("TextButton")
-	btn.Size = UDim2.new(1, -6, 0, 24)
-	btn.BackgroundColor3 = Color3.fromRGB(44, 44, 56)
-	btn.Text = "  " .. item.name .. " [" .. item.rarity .. "]"
-	btn.TextColor3 = item.color
-	btn.TextXAlignment = Enum.TextXAlignment.Left
-	btn.Font = Enum.Font.GothamSemibold
-	btn.TextSize = 11
-	btn.Parent = listFrame
-
-	local bc = Instance.new("UICorner")
-	bc.CornerRadius = UDim.new(0, 5)
-	bc.Parent = btn
-
-	btn.MouseButton1Click:Connect(function()
-		selectedItem = item
-		selectedLbl.Text = "Выбрано: " .. item.name
-	end)
+local function row(className, text, y, height)
+    local widget = Instance.new(className)
+    widget.Position = UDim2.fromOffset(12, y)
+    widget.Size = UDim2.new(1, -24, 0, height)
+    widget.BackgroundColor3 = Color3.fromRGB(47, 59, 85)
+    widget.BackgroundTransparency = className == "TextLabel" and 1 or 0
+    widget.BorderSizePixel = 0
+    widget.TextColor3 = Color3.fromRGB(245, 247, 255)
+    widget.TextSize = 15
+    widget.Text = text
+    widget.Parent = panel
+    return widget
 end
 
--- Кнопки выдачи
-local spawnOneBtn = Instance.new("TextButton")
-spawnOneBtn.Size = UDim2.new(0, 230, 0, 30)
-spawnOneBtn.Position = UDim2.new(0, 10, 0, 228)
-spawnOneBtn.BackgroundColor3 = Color3.fromRGB(0, 135, 95)
-spawnOneBtn.Text = "Выдать выбранный предмет"
-spawnOneBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
-spawnOneBtn.Font = Enum.Font.GothamBold
-spawnOneBtn.TextSize = 12
-spawnOneBtn.Parent = frame
+row("TextLabel", "Collection Spawner · Демо", 8, 26)
+local picker = row("TextButton", "Item to Spawn: " .. selected .. " ▾", 40, 34)
+local spawn = row("TextButton", "Spawn Item", 82, 34)
+local status = row("TextLabel", "", 118, 26)
+local list = row("TextLabel", "", 146, 162)
+list.TextYAlignment = Enum.TextYAlignment.Top
 
-local s1Corner = Instance.new("UICorner")
-s1Corner.CornerRadius = UDim.new(0, 6)
-s1Corner.Parent = spawnOneBtn
-
-local spawnAllBtn = Instance.new("TextButton")
-spawnAllBtn.Size = UDim2.new(0, 230, 0, 30)
-spawnAllBtn.Position = UDim2.new(0, 10, 0, 264)
-spawnAllBtn.BackgroundColor3 = Color3.fromRGB(65, 95, 200)
-spawnAllBtn.Text = "Выдать все предметы (" .. #ITEMS .. ")"
-spawnAllBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
-spawnAllBtn.Font = Enum.Font.GothamBold
-spawnAllBtn.TextSize = 12
-spawnAllBtn.Parent = frame
-
-local sAllCorner = Instance.new("UICorner")
-sAllCorner.CornerRadius = UDim.new(0, 6)
-sAllCorner.Parent = spawnAllBtn
-
--- Подпись внизу
-local footer = Instance.new("TextLabel")
-footer.Size = UDim2.new(1, 0, 0, 22)
-footer.Position = UDim2.new(0, 0, 1, -24)
-footer.BackgroundTransparency = 1
-footer.Text = "никита лучший"
-footer.TextColor3 = Color3.fromRGB(160, 170, 255)
-footer.Font = Enum.Font.GothamBold
-footer.TextSize = 12
-footer.Parent = frame
-
--- Функция поиска контейнера инвентаря в MM2
-local function findInventoryContainer()
-	local mainGui = playerGui:FindFirstChild("MainGUI")
-	if not mainGui then return nil end
-
-	for _, obj in ipairs(mainGui:GetDescendants()) do
-		if obj:IsA("ScrollingFrame") and (obj.Name == "Container" or obj.Name == "Weapons" or obj.Name == "Items") then
-			if obj:FindFirstChildOfClass("UIGridLayout") then
-				return obj
-			end
-		end
-	end
-	return nil
+local options = {}
+local function showPicker(open)
+    spawn.Visible = not open
+    status.Visible = not open
+    list.Visible = not open
+    for _, button in ipairs(options) do
+        button.Visible = open
+    end
 end
 
--- Функция визуального спавна предмета в инвентарь
-local function spawnVisualItem(itemData)
-	local container = findInventoryContainer()
-	if not container then
-		selectedLbl.Text = "Сначала откройте инвентарь MM2!"
-		return false
-	end
-
-	-- Ищем существующую карточку как шаблон или создаём новую
-	local template
-	for _, child in ipairs(container:GetChildren()) do
-		if child:IsA("Frame") or child:IsA("ImageButton") then
-			template = child
-			break
-		end
-	end
-
-	local card
-	if template then
-		card = template:Clone()
-		card.Name = itemData.name
-		for _, desc in ipairs(card:GetDescendants()) do
-			if desc:IsA("TextLabel") then
-				desc.Text = itemData.name
-				desc.TextColor3 = itemData.color
-			elseif desc:IsA("ImageLabel") or desc:IsA("ImageButton") then
-				if desc.Name:lower():find("icon") or desc.Name:lower():find("item") or desc == card then
-					desc.Image = itemData.img
-				end
-			end
-		end
-	else
-		card = Instance.new("Frame")
-		card.Name = itemData.name
-		card.BackgroundColor3 = Color3.fromRGB(35, 35, 45)
-
-		local stroke = Instance.new("UIStroke")
-		stroke.Color = itemData.color
-		stroke.Thickness = 2
-		stroke.Parent = card
-
-		local icon = Instance.new("ImageLabel")
-		icon.Size = UDim2.new(0.8, 0, 0.7, 0)
-		icon.Position = UDim2.new(0.1, 0, 0.05, 0)
-		icon.BackgroundTransparency = 1
-		icon.Image = itemData.img
-		icon.Parent = card
-
-		local lbl = Instance.new("TextLabel")
-		lbl.Size = UDim2.new(1, 0, 0.25, 0)
-		lbl.Position = UDim2.new(0, 0, 0.75, 0)
-		lbl.BackgroundTransparency = 1
-		lbl.Text = itemData.name
-		lbl.TextColor3 = itemData.color
-		lbl.Font = Enum.Font.GothamBold
-		lbl.TextScaled = true
-		lbl.Parent = card
-	end
-
-	card.Parent = container
-	selectedLbl.Text = "Выдано: " .. itemData.name
-	return true
+local function refresh()
+    list.Text = ("Collection — %d предметов / %d ★\n%s")
+        :format(#collection, stars, table.concat(collection, "\n"))
 end
 
--- Обработчики кнопок
-spawnOneBtn.MouseButton1Click:Connect(function()
-	spawnVisualItem(selectedItem)
+for index, item in ipairs(items) do
+    local button = row("TextButton", item, 82 + (index - 1) * 36, 32)
+    options[index] = button
+    button.Activated:Connect(function()
+        selected = item
+        picker.Text = "Item to Spawn: " .. item .. " ▾"
+        showPicker(false)
+    end)
+end
+
+picker.Activated:Connect(function()
+    showPicker(spawn.Visible)
 end)
 
-spawnAllBtn.MouseButton1Click:Connect(function()
-	for _, item in ipairs(ITEMS) do
-		local ok = spawnVisualItem(item)
-		if not ok then break end
-		task.wait(0.05)
-	end
-	if findInventoryContainer() then
-		selectedLbl.Text = "Выданы все предметы (" .. #ITEMS .. ")!"
-	end
+spawn.Activated:Connect(function()
+    if coolingDown then return end
+    if owned[selected] then
+        status.Text = "Этот предмет уже в коллекции"
+        return
+    end
+
+    coolingDown = true
+    owned[selected] = true
+    table.insert(collection, selected)
+    stars += 20000
+    status.Text = "Добавлено: " .. selected
+    refresh()
+
+    for seconds = 4, 1, -1 do
+        spawn.Text = ("Подожди %d с"):format(seconds)
+        task.wait(1)
+    end
+    spawn.Text = "Spawn Item"
+    coolingDown = false
 end)
 
--- Сворачивание
-local minimized = false
-minBtn.MouseButton1Click:Connect(function()
-	minimized = not minimized
-	frame.Size = minimized and UDim2.new(0, 250, 0, 32) or UDim2.new(0, 250, 0, FULL_HEIGHT)
-	minBtn.Text = minimized and "+" or "-"
-end)
+showPicker(false)
+refresh()
