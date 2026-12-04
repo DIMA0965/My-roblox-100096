@@ -261,3 +261,9 @@ end)
 RunService.RenderStepped:Connect(function(dt)
 	if not flying then return end
 	local r = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+local h = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+if r and h and h.MoveDirection.Magnitude > 0 then
+local p = r.Position + (camera.CFrame.LookVector * 50 * dt)
+r.CFrame = CFrame.new(p, p + camera.CFrame.LookVector)
+end
+end)
