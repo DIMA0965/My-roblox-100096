@@ -65,7 +65,6 @@ minBtn.MouseButton1Click:Connect(function()
 	minBtn.Text = min and "+" or "-"
 end)
 
--- База ID предметов из игры
 local ITEMS = {
 	{ id = "G25", name = "Willow Gun Red" },
 	{ id = "G24", name = "Willow Gun Purple" },
@@ -123,7 +122,7 @@ for i, item in ipairs(ITEMS) do
 	end)
 end
 
--- Отправка родного сигнала игре: ReplicatedStorage.Collection.AddItem
+-- Отправка ровно ОДНОГО сигнала игре (чтобы добавлялось по 1 штуке)
 local function fireGameAddItem(item)
 	local colFolder = ReplicatedStorage:FindFirstChild("Collection")
 	local addItemRemote = colFolder and colFolder:FindFirstChild("AddItem")
@@ -135,22 +134,19 @@ local function fireGameAddItem(item)
 		return
 	end
 
-	-- Имитируем приход сигнала от сервера на клиент (firesignal)
 	if typeof(firesignal) == "function" then
-		pcall(function() firesignal(addItemRemote.OnClientEvent, item.id) end)
-		pcall(function() firesignal(addItemRemote.OnClientEvent, item.id, 1) end)
-		pcall(function() firesignal(addItemRemote.OnClientEvent, { Id = item.id, Amount = 1 }) end)
-		pcall(function() firesignal(addItemRemote.OnClientEvent, item.name) end)
+		pcall(function()
+			firesignal(addItemRemote.OnClientEvent, item.id)
+		end)
 	end
 
-	-- Имитируем системное сообщение в чат через родной сигнал игры
 	if sysMsgRemote and typeof(firesignal) == "function" then
 		pcall(function()
 			firesignal(sysMsgRemote.OnClientEvent, "ааа " .. player.Name .. " получил " .. item.name .. "!")
 		end)
 	end
 
-	status.Text = "Сигнал отправлен: " .. item.id
+	status.Text = "Выдано (1 шт.): " .. item.name
 end
 
 local function btn(t, y, c)
@@ -166,16 +162,16 @@ local function btn(t, y, c)
 	return b
 end
 
-btn("Spawn Item (Сигнал)", 224, Color3.fromRGB(0, 145, 100)).MouseButton1Click:Connect(function()
+btn("Spawn Item (1 шт.)", 224, Color3.fromRGB(0, 145, 100)).MouseButton1Click:Connect(function()
 	fireGameAddItem(selected)
 end)
 
-btn("Spawn All (Все сигналы)", 254, Color3.fromRGB(65, 95, 200)).MouseButton1Click:Connect(function()
+btn("Spawn All (Все по 1 шт.)", 254, Color3.fromRGB(65, 95, 200)).MouseButton1Click:Connect(function()
 	for _, w in ipairs(ITEMS) do
 		fireGameAddItem(w)
 		task.wait(0.05)
 	end
-	status.Text = "Все сигналы отправлены!"
+	status.Text = "Все предметы выданы!"
 end)
 
 local flyBtn = btn("Полёт: ВЫКЛ", 288)
