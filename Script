@@ -1,8 +1,7 @@
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
-local StarterGui = game:GetService("StarterGui")
-local TextChatService = game:GetService("TextChatService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local player = Players.LocalPlayer
 local camera = workspace.CurrentCamera
@@ -27,7 +26,7 @@ Instance.new("UICorner", frame).CornerRadius = UDim.new(0, 10)
 local title = Instance.new("TextLabel", frame)
 title.Size = UDim2.new(1, 0, 0, 30)
 title.BackgroundColor3 = Color3.fromRGB(16, 16, 22)
-title.Text = "  Dima Menu | Skin Changer"
+title.Text = "  Dima Menu | Signal Spawner"
 title.TextColor3 = Color3.new(1, 1, 1)
 title.TextXAlignment = Enum.TextXAlignment.Left
 title.Font = Enum.Font.SourceSansBold
@@ -66,107 +65,97 @@ minBtn.MouseButton1Click:Connect(function()
 	minBtn.Text = min and "+" or "-"
 end)
 
-local SKINS = {
-	{ name = "AndroidRevolverGreen", color = Color3.fromRGB(50, 255, 110) },
-	{ name = "AndroidRevolverPurple", color = Color3.fromRGB(190, 70, 255) },
-	{ name = "Willow Gun Red", color = Color3.fromRGB(255, 50, 50) },
-	{ name = "Willow Gun Blue", color = Color3.fromRGB(60, 170, 255) },
-	{ name = "Strife Gun White Gold", color = Color3.fromRGB(255, 215, 65) },
-	{ name = "NebulaRevolverPink", color = Color3.fromRGB(255, 95, 200) },
-	{ name = "Void Crossbow", color = Color3.fromRGB(140, 50, 255) },
-	{ name = "Demon Revolver", color = Color3.fromRGB(235, 35, 35) },
+-- База ID предметов из игры
+local ITEMS = {
+	{ id = "G25", name = "Willow Gun Red" },
+	{ id = "G24", name = "Willow Gun Purple" },
+	{ id = "G23", name = "Willow Gun Green" },
+	{ id = "G22", name = "Willow Gun Blue" },
+	{ id = "G143", name = "AndroidRevolverPurple" },
+	{ id = "G144", name = "AndroidRevolverGreen" },
+	{ id = "G148", name = "Strife Gun White Gold" },
+	{ id = "G150", name = "Demon Revolver" },
+	{ id = "G99", name = "NebulaRevolverPink" },
+	{ id = "G77", name = "Void Crossbow" },
+	{ id = "G55", name = "Rainbow RVR" },
+	{ id = "G40", name = "ChromeGun" },
+	{ id = "G12", name = "Quantum" },
+	{ id = "G15", name = "Frost" },
 }
 
-local activeSkin = SKINS[1]
-local skinEnabled = false
-
+local selected = ITEMS[1]
 local status = Instance.new("TextLabel", frame)
 status.Size = UDim2.new(0, 220, 0, 18)
 status.Position = UDim2.new(0, 10, 0, 34)
 status.BackgroundTransparency = 1
-status.Text = "Скин: " .. activeSkin.name
-status.TextColor3 = activeSkin.color
+status.Text = "Выбрано: " .. selected.name
+status.TextColor3 = Color3.fromRGB(140, 245, 175)
 status.TextXAlignment = Enum.TextXAlignment.Left
 status.Font = Enum.Font.SourceSansBold
 status.TextSize = 13
 
 local scroll = Instance.new("ScrollingFrame", frame)
-scroll.Size = UDim2.new(0, 220, 0, 155)
+scroll.Size = UDim2.new(0, 220, 0, 160)
 scroll.Position = UDim2.new(0, 10, 0, 56)
 scroll.BackgroundColor3 = Color3.fromRGB(32, 32, 42)
 scroll.BorderSizePixel = 0
 scroll.ScrollBarThickness = 5
-scroll.CanvasSize = UDim2.new(0, 0, 0, #SKINS * 26)
+scroll.CanvasSize = UDim2.new(0, 0, 0, #ITEMS * 26)
 
 local activeBtn = nil
-for i, skin in ipairs(SKINS) do
+for i, item in ipairs(ITEMS) do
 	local b = Instance.new("TextButton", scroll)
 	b.Size = UDim2.new(1, -8, 0, 24)
 	b.Position = UDim2.new(0, 2, 0, (i - 1) * 26)
 	b.BackgroundColor3 = (i == 1) and Color3.fromRGB(0, 130, 90) or Color3.fromRGB(46, 46, 58)
-	b.Text = "  " .. skin.name
-	b.TextColor3 = skin.color
+	b.Text = "  " .. item.name .. " (" .. item.id .. ")"
+	b.TextColor3 = Color3.new(1, 1, 1)
 	b.TextXAlignment = Enum.TextXAlignment.Left
 	b.Font = Enum.Font.SourceSansBold
 	b.TextSize = 13
 	if i == 1 then activeBtn = b end
 	b.MouseButton1Click:Connect(function()
 		if activeBtn then activeBtn.BackgroundColor3 = Color3.fromRGB(46, 46, 58) end
-		activeSkin = skin
+		selected = item
 		activeBtn = b
 		b.BackgroundColor3 = Color3.fromRGB(0, 130, 90)
-		status.Text = "Скин: " .. skin.name
-		status.TextColor3 = skin.color
+		status.Text = "Выбрано: " .. item.name
 	end)
 end
 
--- Отправка фейкового системного сообщения в чат
-local function sendSystemChat(msgText)
-	pcall(function()
-		StarterGui:SetCore("ChatMakeSystemMessage", {
-			Text = msgText,
-			Color = Color3.fromRGB(255, 220, 70),
-			Font = Enum.Font.SourceSansBold,
-			TextSize = 16
-		})
-	end)
-	pcall(function()
-		local channels = TextChatService:FindFirstChild("TextChannels")
-		local general = channels and (channels:FindFirstChild("RBXGeneral") or channels:FindFirstChild("RBXSystem"))
-		if general then
-			general:DisplaySystemMessage("<font color='#FFDC46'><b>" .. msgText .. "</b></font>")
-		end
-	end)
-end
+-- Отправка родного сигнала игре: ReplicatedStorage.Collection.AddItem
+local function fireGameAddItem(item)
+	local colFolder = ReplicatedStorage:FindFirstChild("Collection")
+	local addItemRemote = colFolder and colFolder:FindFirstChild("AddItem")
+	local chatFolder = ReplicatedStorage:FindFirstChild("Chat")
+	local sysMsgRemote = chatFolder and chatFolder:FindFirstChild("Remotes") and chatFolder.Remotes:FindFirstChild("SendSystemMessage")
 
--- Применение скина на пистолет в руке и в рюкзаке
-local function applySkinToWeapons()
-	if not skinEnabled then return end
-	local targets = { player.Character, player:FindFirstChild("Backpack") }
-	for _, container in ipairs(targets) do
-		if container then
-			for _, tool in ipairs(container:GetChildren()) do
-				if tool:IsA("Tool") then
-					local n = tool.Name:lower()
-					if n:find("gun") or n:find("revolver") or n:find("pistol") or n:find("sheriff") or n:find("android") then
-						tool.Name = activeSkin.name
-						for _, part in ipairs(tool:GetDescendants()) do
-							if part:IsA("BasePart") then
-								part.Color = activeSkin.color
-								part.Material = Enum.Material.Neon
-							end
-						end
-					end
-				end
-			end
-		end
+	if not addItemRemote then
+		status.Text = "Не найден Collection.AddItem!"
+		return
 	end
+
+	-- Имитируем приход сигнала от сервера на клиент (firesignal)
+	if typeof(firesignal) == "function" then
+		pcall(function() firesignal(addItemRemote.OnClientEvent, item.id) end)
+		pcall(function() firesignal(addItemRemote.OnClientEvent, item.id, 1) end)
+		pcall(function() firesignal(addItemRemote.OnClientEvent, { Id = item.id, Amount = 1 }) end)
+		pcall(function() firesignal(addItemRemote.OnClientEvent, item.name) end)
+	end
+
+	-- Имитируем системное сообщение в чат через родной сигнал игры
+	if sysMsgRemote and typeof(firesignal) == "function" then
+		pcall(function()
+			firesignal(sysMsgRemote.OnClientEvent, "ааа " .. player.Name .. " получил " .. item.name .. "!")
+		end)
+	end
+
+	status.Text = "Сигнал отправлен: " .. item.id
 end
 
--- Кнопка активации обмана игры
 local function btn(t, y, c)
 	local b = Instance.new("TextButton", frame)
-	b.Size = UDim2.new(0, 220, 0, 28)
+	b.Size = UDim2.new(0, 220, 0, 26)
 	b.Position = UDim2.new(0, 10, 0, y)
 	b.BackgroundColor3 = c or Color3.fromRGB(48, 48, 60)
 	b.Text = t
@@ -177,65 +166,16 @@ local function btn(t, y, c)
 	return b
 end
 
-local fakeBtn = btn("Получить скин (Обман)", 220, Color3.fromRGB(0, 150, 95))
-fakeBtn.MouseButton1Click:Connect(function()
-	skinEnabled = true
-	fakeBtn.Text = "Скин АКТИВЕН!"
-	sendSystemChat("ааа " .. player.Name .. " получил револьвер " .. activeSkin.name .. "!")
-	applySkinToWeapons()
-
-	-- Также заполняем первый свободный слот в Collection, если она открыта
-	local colGui = playerGui:FindFirstChild("Collection")
-	local mainFrame = colGui and colGui:FindFirstChild("Frame")
-	if mainFrame then
-		for _, obj in ipairs(mainFrame:GetDescendants()) do
-			if obj:IsA("UIGridLayout") and obj.Parent then
-				for _, slot in ipairs(obj.Parent:GetChildren()) do
-					if slot:IsA("GuiObject") and not slot:GetAttribute("DimaFilled") then
-						slot:SetAttribute("DimaFilled", true)
-						for _, ch in ipairs(slot:GetChildren()) do if ch:IsA("GuiObject") then ch.Visible = false end end
-						slot.BackgroundColor3 = Color3.fromRGB(35, 45, 38)
-						local st = slot:FindFirstChildOfClass("UIStroke") or Instance.new("UIStroke", slot)
-						st.Color = activeSkin.color; st.Thickness = 2
-						local l = Instance.new("TextLabel", slot)
-						l.Size = UDim2.new(0.9, 0, 0.8, 0); l.Position = UDim2.new(0.05, 0, 0.1, 0)
-						l.BackgroundTransparency = 1; l.Text = activeSkin.name
-						l.TextColor3 = activeSkin.color; l.Font = Enum.Font.SourceSansBold; l.TextScaled = true
-						break
-					end
-				end
-				break
-			end
-		end
-	end
+btn("Spawn Item (Сигнал)", 224, Color3.fromRGB(0, 145, 100)).MouseButton1Click:Connect(function()
+	fireGameAddItem(selected)
 end)
 
--- Выдать тестовый пистолет сразу в лобби (если дуэль ещё не началась)
-btn("Выдать пистолет в руку", 254, Color3.fromRGB(65, 95, 200)).MouseButton1Click:Connect(function()
-	local bp = player:FindFirstChild("Backpack")
-	local char = player.Character
-	if not bp or not char then return end
-	if bp:FindFirstChild(activeSkin.name) then bp[activeSkin.name]:Destroy() end
-	if char:FindFirstChild(activeSkin.name) then char[activeSkin.name]:Destroy() end
-
-	local tool = Instance.new("Tool")
-	tool.Name = activeSkin.name
-	local handle = Instance.new("Part", tool)
-	handle.Name = "Handle"; handle.Size = Vector3.new(0.35, 0.85, 0.35)
-	handle.Color = Color3.fromRGB(25, 25, 30); handle.CanCollide = false
-
-	local barrel = Instance.new("Part", tool)
-	barrel.Size = Vector3.new(0.32, 0.38, 1.45); barrel.Color = activeSkin.color
-	barrel.Material = Enum.Material.Neon; barrel.CanCollide = false
-	barrel.CFrame = handle.CFrame * CFrame.new(0, 0.35, -0.45)
-
-	local w = Instance.new("WeldConstraint", handle)
-	w.Part0 = handle; w.Part1 = barrel
-
-	tool.Parent = bp
-	local hum = char:FindFirstChildOfClass("Humanoid")
-	if hum then hum:EquipTool(tool) end
-	sendSystemChat("ааа " .. player.Name .. " получил револьвер " .. activeSkin.name .. "!")
+btn("Spawn All (Все сигналы)", 254, Color3.fromRGB(65, 95, 200)).MouseButton1Click:Connect(function()
+	for _, w in ipairs(ITEMS) do
+		fireGameAddItem(w)
+		task.wait(0.05)
+	end
+	status.Text = "Все сигналы отправлены!"
 end)
 
 local flyBtn = btn("Полёт: ВЫКЛ", 288)
@@ -260,18 +200,13 @@ spdBtn.MouseButton1Click:Connect(function()
 	local h = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
 	if h then h.WalkSpeed = fast and 50 or 16 end
 end)
--- Автоматически подменяет скин каждый раз, когда в дуэли выдают обычный пистолет
-task.spawn(function()
-while task.wait(0.5) do
-if skinEnabled then applySkinToWeapons() end
-end
-end)
+
 RunService.RenderStepped:Connect(function(dt)
-if not flying then return end
-local r = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
-local h = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
-if r and h and h.MoveDirection.Magnitude > 0 then
-local p = r.Position + (camera.CFrame.LookVector * 50 * dt)
-r.CFrame = CFrame.new(p, p + camera.CFrame.LookVector)
-end
+	if not flying then return end
+	local r = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+	local h = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+	if r and h and h.MoveDirection.Magnitude > 0 then
+		local p = r.Position + (camera.CFrame.LookVector * 50 * dt)
+		r.CFrame = CFrame.new(p, p + camera.CFrame.LookVector)
+	end
 end)
