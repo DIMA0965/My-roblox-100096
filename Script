@@ -26,7 +26,7 @@ Instance.new("UICorner", frame).CornerRadius = UDim.new(0, 10)
 local title = Instance.new("TextLabel", frame)
 title.Size = UDim2.new(1, 0, 0, 30)
 title.BackgroundColor3 = Color3.fromRGB(16, 16, 22)
-title.Text = "  Dima Menu | Signal Spawner"
+title.Text = "  Dima Menu | Full Spawner"
 title.TextColor3 = Color3.new(1, 1, 1)
 title.TextXAlignment = Enum.TextXAlignment.Left
 title.Font = Enum.Font.SourceSansBold
@@ -66,20 +66,16 @@ minBtn.MouseButton1Click:Connect(function()
 end)
 
 local ITEMS = {
-	{ id = "G25", name = "Willow Gun Red" },
-	{ id = "G24", name = "Willow Gun Purple" },
-	{ id = "G23", name = "Willow Gun Green" },
-	{ id = "G22", name = "Willow Gun Blue" },
-	{ id = "G143", name = "AndroidRevolverPurple" },
-	{ id = "G144", name = "AndroidRevolverGreen" },
-	{ id = "G148", name = "Strife Gun White Gold" },
-	{ id = "G150", name = "Demon Revolver" },
-	{ id = "G99", name = "NebulaRevolverPink" },
-	{ id = "G77", name = "Void Crossbow" },
-	{ id = "G55", name = "Rainbow RVR" },
-	{ id = "G40", name = "ChromeGun" },
-	{ id = "G12", name = "Quantum" },
-	{ id = "G15", name = "Frost" },
+	{ id = "G25", name = "Willow Gun Red", color = Color3.fromRGB(255, 65, 65) },
+	{ id = "G24", name = "Willow Gun Purple", color = Color3.fromRGB(185, 75, 255) },
+	{ id = "G23", name = "Willow Gun Green", color = Color3.fromRGB(70, 235, 110) },
+	{ id = "G22", name = "Willow Gun Blue", color = Color3.fromRGB(70, 175, 255) },
+	{ id = "G143", name = "AndroidRevolverPurple", color = Color3.fromRGB(190, 80, 255) },
+	{ id = "G144", name = "AndroidRevolverGreen", color = Color3.fromRGB(75, 240, 115) },
+	{ id = "G148", name = "Strife Gun White Gold", color = Color3.fromRGB(255, 215, 75) },
+	{ id = "G150", name = "Demon Revolver", color = Color3.fromRGB(235, 45, 45) },
+	{ id = "G99", name = "NebulaRevolverPink", color = Color3.fromRGB(255, 105, 200) },
+	{ id = "G77", name = "Void Crossbow", color = Color3.fromRGB(145, 60, 255) },
 }
 
 local selected = ITEMS[1]
@@ -107,8 +103,8 @@ for i, item in ipairs(ITEMS) do
 	b.Size = UDim2.new(1, -8, 0, 24)
 	b.Position = UDim2.new(0, 2, 0, (i - 1) * 26)
 	b.BackgroundColor3 = (i == 1) and Color3.fromRGB(0, 130, 90) or Color3.fromRGB(46, 46, 58)
-	b.Text = "  " .. item.name .. " (" .. item.id .. ")"
-	b.TextColor3 = Color3.new(1, 1, 1)
+	b.Text = "  " .. item.name
+	b.TextColor3 = item.color
 	b.TextXAlignment = Enum.TextXAlignment.Left
 	b.Font = Enum.Font.SourceSansBold
 	b.TextSize = 13
@@ -122,22 +118,87 @@ for i, item in ipairs(ITEMS) do
 	end)
 end
 
--- Отправка ровно ОДНОГО сигнала игре (чтобы добавлялось по 1 штуке)
-local function fireGameAddItem(item)
+-- Поиск настоящей 3D-модели в памяти игры и выдача в руку
+local function equipVisualModel(item)
+	local char = player.Character
+	local bp = player:FindFirstChild("Backpack")
+	if not char or not bp then return end
+
+	if bp:FindFirstChild(item.name) then bp[item.name]:Destroy() end
+	if char:FindFirstChild(item.name) then char[item.name]:Destroy() end
+
+	local foundModel = nil
+	pcall(function()
+		local cleanName = item.name:gsub("%s+", ""):lower()
+		for _, v in ipairs(ReplicatedStorage:GetDescendants()) do
+			local n = v.Name:gsub("%s+", ""):lower()
+			if (n == cleanName or n == item.id:lower()) and (v:IsA("Model") or v:IsA("Tool") or v:IsA("MeshPart")) then
+				foundModel = v:Clone()
+				break
+			end
+		end
+	end)
+
+	local tool = Instance.new("Tool")
+	tool.Name = item.name
+	tool.CanBeDropped = false
+
+	if foundModel then
+		if foundModel:IsA("Tool") then
+			foundModel.Name = item.name
+			foundModel.Parent = bp
+			local hum = char:FindFirstChildOfClass("Humanoid")
+			if hum then hum:EquipTool(foundModel) end
+			return
+		elseif foundModel:IsA("Model") then
+			local primary = foundModel.PrimaryPart or foundModel:FindFirstChildWhichIsA("BasePart", true)
+			if primary then
+				primary.Name = "Handle"
+				for _, p in ipairs(foundModel:GetDescendants()) do
+					if p:IsA("BasePart") then
+						p.CanCollide = false
+						p.Anchored = false
+						if p ~= primary then
+							local w = Instance.new("WeldConstraint", primary)
+							w.Part0 = primary; w.Part1 = p
+						end
+					end
+				end
+				foundModel.Parent = tool
+				primary.Parent = tool
+			end
+		elseif foundModel:IsA("BasePart") then
+			foundModel.Name = "Handle"
+			foundModel.CanCollide = false
+			foundModel.Anchored = false
+			foundModel.Parent = tool
+		end
+	end
+
+	-- Если модель скрыта, делаем неоновую копию
+	if not tool:FindFirstChild("Handle") then
+		local h = Instance.new("Part", tool)
+		h.Name = "Handle"; h.Size = Vector3.new(0.3, 0.8, 0.3); h.Color = Color3.fromRGB(25, 25, 30); h.CanCollide = false
+		local b = Instance.new("Part", tool)
+		b.Size = Vector3.new(0.3, 0.35, 1.4); b.Color = item.color; b.Material = Enum.Material.Neon; b.CanCollide = false
+		b.CFrame = h.CFrame * CFrame.new(0, 0.3, -0.4)
+		local w = Instance.new("WeldConstraint", h); w.Part0 = h; w.Part1 = b
+	end
+
+	tool.Parent = bp
+	local hum = char:FindFirstChildOfClass("Humanoid")
+	if hum then hum:EquipTool(tool) end
+end
+
+-- Основная функция: Сигнал в Collection + Выдача модели в руку
+local function spawnAndEquip(item)
 	local colFolder = ReplicatedStorage:FindFirstChild("Collection")
 	local addItemRemote = colFolder and colFolder:FindFirstChild("AddItem")
 	local chatFolder = ReplicatedStorage:FindFirstChild("Chat")
 	local sysMsgRemote = chatFolder and chatFolder:FindFirstChild("Remotes") and chatFolder.Remotes:FindFirstChild("SendSystemMessage")
 
-	if not addItemRemote then
-		status.Text = "Не найден Collection.AddItem!"
-		return
-	end
-
-	if typeof(firesignal) == "function" then
-		pcall(function()
-			firesignal(addItemRemote.OnClientEvent, item.id)
-		end)
+	if addItemRemote and typeof(firesignal) == "function" then
+		pcall(function() firesignal(addItemRemote.OnClientEvent, item.id) end)
 	end
 
 	if sysMsgRemote and typeof(firesignal) == "function" then
@@ -146,7 +207,8 @@ local function fireGameAddItem(item)
 		end)
 	end
 
-	status.Text = "Выдано (1 шт.): " .. item.name
+	equipVisualModel(item)
+	status.Text = "В коллекции и в руке: " .. item.id
 end
 
 local function btn(t, y, c)
@@ -162,16 +224,20 @@ local function btn(t, y, c)
 	return b
 end
 
-btn("Spawn Item (1 шт.)", 224, Color3.fromRGB(0, 145, 100)).MouseButton1Click:Connect(function()
-	fireGameAddItem(selected)
+btn("Spawn Item (Везде)", 224, Color3.fromRGB(0, 145, 100)).MouseButton1Click:Connect(function()
+	spawnAndEquip(selected)
 end)
 
-btn("Spawn All (Все по 1 шт.)", 254, Color3.fromRGB(65, 95, 200)).MouseButton1Click:Connect(function()
-	for _, w in ipairs(ITEMS) do
-		fireGameAddItem(w)
-		task.wait(0.05)
+btn("Spawn All (В коллекцию)", 254, Color3.fromRGB(65, 95, 200)).MouseButton1Click:Connect(function()
+	local colFolder = ReplicatedStorage:FindFirstChild("Collection")
+	local addItemRemote = colFolder and colFolder:FindFirstChild("AddItem")
+	if addItemRemote and typeof(firesignal) == "function" then
+		for _, w in ipairs(ITEMS) do
+			pcall(function() firesignal(addItemRemote.OnClientEvent, w.id) end)
+			task.wait(0.05)
+		end
 	end
-	status.Text = "Все предметы выданы!"
+	status.Text = "Все добавлены в Collection!"
 end)
 
 local flyBtn = btn("Полёт: ВЫКЛ", 288)
@@ -196,13 +262,12 @@ spdBtn.MouseButton1Click:Connect(function()
 	local h = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
 	if h then h.WalkSpeed = fast and 50 or 16 end
 end)
-
 RunService.RenderStepped:Connect(function(dt)
-	if not flying then return end
-	local r = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
-	local h = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
-	if r and h and h.MoveDirection.Magnitude > 0 then
-		local p = r.Position + (camera.CFrame.LookVector * 50 * dt)
-		r.CFrame = CFrame.new(p, p + camera.CFrame.LookVector)
-	end
+if not flying then return end
+local r = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+local h = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+if r and h and h.MoveDirection.Magnitude > 0 then
+local p = r.Position + (camera.CFrame.LookVector * 50 * dt)
+r.CFrame = CFrame.new(p, p + camera.CFrame.LookVector)
+end
 end)
