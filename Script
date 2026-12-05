@@ -16,8 +16,8 @@ gui.DisplayOrder = 999999
 gui.Parent = playerGui
 
 local frame = Instance.new("Frame", gui)
-frame.Size = UDim2.new(0, 240, 0, 385)
-frame.Position = UDim2.new(0.5, -120, 0.5, -192)
+frame.Size = UDim2.new(0, 240, 0, 390)
+frame.Position = UDim2.new(0.5, -120, 0.5, -195)
 frame.BackgroundColor3 = Color3.fromRGB(24, 24, 30)
 frame.BorderSizePixel = 0
 frame.ClipsDescendants = true
@@ -26,7 +26,7 @@ Instance.new("UICorner", frame).CornerRadius = UDim.new(0, 10)
 local title = Instance.new("TextLabel", frame)
 title.Size = UDim2.new(1, 0, 0, 30)
 title.BackgroundColor3 = Color3.fromRGB(16, 16, 22)
-title.Text = "  Dima Menu | Full Spawner"
+title.Text = "  Dima Menu | Holster & Spawn"
 title.TextColor3 = Color3.new(1, 1, 1)
 title.TextXAlignment = Enum.TextXAlignment.Left
 title.Font = Enum.Font.SourceSansBold
@@ -61,7 +61,7 @@ minBtn.TextSize = 16
 local min = false
 minBtn.MouseButton1Click:Connect(function()
 	min = not min
-	frame.Size = min and UDim2.new(0, 240, 0, 30) or UDim2.new(0, 240, 0, 385)
+	frame.Size = min and UDim2.new(0, 240, 0, 30) or UDim2.new(0, 240, 0, 390)
 	minBtn.Text = min and "+" or "-"
 end)
 
@@ -90,7 +90,7 @@ status.Font = Enum.Font.SourceSansBold
 status.TextSize = 13
 
 local scroll = Instance.new("ScrollingFrame", frame)
-scroll.Size = UDim2.new(0, 220, 0, 160)
+scroll.Size = UDim2.new(0, 220, 0, 150)
 scroll.Position = UDim2.new(0, 10, 0, 56)
 scroll.BackgroundColor3 = Color3.fromRGB(32, 32, 42)
 scroll.BorderSizePixel = 0
@@ -118,15 +118,28 @@ for i, item in ipairs(ITEMS) do
 	end)
 end
 
--- Поиск настоящей 3D-модели в памяти игры и выдача в руку
-local function equipVisualModel(item)
+-- Вешаем оружие на пояс (сбоку персонажа), как при экипировке в лобби
+local function attachToHip(item)
 	local char = player.Character
-	local bp = player:FindFirstChild("Backpack")
-	if not char or not bp then return end
+	if not char then return end
+	local torso = char:FindFirstChild("LowerTorso") or char:FindFirstChild("Torso") or char:FindFirstChild("HumanoidRootPart")
+	if not torso then return end
 
-	if bp:FindFirstChild(item.name) then bp[item.name]:Destroy() end
-	if char:FindFirstChild(item.name) then char[item.name]:Destroy() end
+	-- Удаляем старое оружие с пояса
+	if char:FindFirstChild("DimaHolsterGun") then
+		char.DimaHolsterGun:Destroy()
+	end
 
+	-- Пробуем подать родной сигнал экипировки игре
+	local colFolder = ReplicatedStorage:FindFirstChild("Collection")
+	local eqRemote = colFolder and colFolder:FindFirstChild("EquipItem")
+	if eqRemote and eqRemote:IsA("RemoteFunction") then
+		task.spawn(function()
+			pcall(function() eqRemote:InvokeServer(item.id) end)
+		end)
+	end
+
+	-- Ищем реальную 3D-модель оружия в игре
 	local foundModel = nil
 	pcall(function()
 		local cleanName = item.name:gsub("%s+", ""):lower()
@@ -139,59 +152,60 @@ local function equipVisualModel(item)
 		end
 	end)
 
-	local tool = Instance.new("Tool")
-	tool.Name = item.name
-	tool.CanBeDropped = false
+	local holsterFolder = Instance.new("Model")
+	holsterFolder.Name = "DimaHolsterGun"
+	holsterFolder.Parent = char
 
 	if foundModel then
-		if foundModel:IsA("Tool") then
-			foundModel.Name = item.name
-			foundModel.Parent = bp
-			local hum = char:FindFirstChildOfClass("Humanoid")
-			if hum then hum:EquipTool(foundModel) end
-			return
-		elseif foundModel:IsA("Model") then
-			local primary = foundModel.PrimaryPart or foundModel:FindFirstChildWhichIsA("BasePart", true)
-			if primary then
-				primary.Name = "Handle"
-				for _, p in ipairs(foundModel:GetDescendants()) do
-					if p:IsA("BasePart") then
-						p.CanCollide = false
-						p.Anchored = false
-						if p ~= primary then
-							local w = Instance.new("WeldConstraint", primary)
-							w.Part0 = primary; w.Part1 = p
-						end
-					end
-				end
-				foundModel.Parent = tool
-				primary.Parent = tool
+		local mainPart = foundModel:IsA("BasePart") and foundModel or (foundModel.PrimaryPart or foundModel:FindFirstChildWhichIsA("BasePart", true))
+		if mainPart then
+			foundModel.Parent = holsterFolder
+			-- Ставим на правый бок персонажа и поворачиваем дулом вниз/назад
+			local targetCF = torso.CFrame * CFrame.new(1.15, -0.2, 0.1) * CFrame.Angles(math.rad(-75), math.rad(180), 0)
+			if foundModel:IsA("Model") then
+				foundModel:PivotTo(targetCF)
+			else
+				mainPart.CFrame = targetCF
 			end
-		elseif foundModel:IsA("BasePart") then
-			foundModel.Name = "Handle"
-			foundModel.CanCollide = false
-			foundModel.Anchored = false
-			foundModel.Parent = tool
+
+			for _, p in ipairs(holsterFolder:GetDescendants()) do
+				if p:IsA("BasePart") then
+					p.CanCollide = false
+					p.Anchored = false
+					p.Massless = true
+					local w = Instance.new("WeldConstraint", torso)
+					w.Part0 = torso
+					w.Part1 = p
+				end
+			end
+			status.Text = "На поясе (модель): " .. item.name
+			return
 		end
 	end
 
-	-- Если модель скрыта, делаем неоновую копию
-	if not tool:FindFirstChild("Handle") then
-		local h = Instance.new("Part", tool)
-		h.Name = "Handle"; h.Size = Vector3.new(0.3, 0.8, 0.3); h.Color = Color3.fromRGB(25, 25, 30); h.CanCollide = false
-		local b = Instance.new("Part", tool)
-		b.Size = Vector3.new(0.3, 0.35, 1.4); b.Color = item.color; b.Material = Enum.Material.Neon; b.CanCollide = false
-		b.CFrame = h.CFrame * CFrame.new(0, 0.3, -0.4)
-		local w = Instance.new("WeldConstraint", h); w.Part0 = h; w.Part1 = b
-	end
+	-- Если модель скрыта на сервере — собираем красивую модель револьвера на правый бок
+	local grip = Instance.new("Part", holsterFolder)
+	grip.Size = Vector3.new(0.28, 0.75, 0.32)
+	grip.Color = Color3.fromRGB(25, 25, 30)
+	grip.CanCollide = false
+	grip.Massless = true
+	grip.CFrame = torso.CFrame * CFrame.new(1.15, -0.15, 0.15) * CFrame.Angles(math.rad(25), 0, math.rad(-10))
 
-	tool.Parent = bp
-	local hum = char:FindFirstChildOfClass("Humanoid")
-	if hum then hum:EquipTool(tool) end
+	local barrel = Instance.new("Part", holsterFolder)
+	barrel.Size = Vector3.new(0.26, 0.32, 1.35)
+	barrel.Color = item.color
+	barrel.Material = Enum.Material.Neon
+	barrel.CanCollide = false
+	barrel.Massless = true
+	barrel.CFrame = grip.CFrame * CFrame.new(0, 0.3, 0.4)
+
+	local w1 = Instance.new("WeldConstraint", torso); w1.Part0 = torso; w1.Part1 = grip
+	local w2 = Instance.new("WeldConstraint", grip); w2.Part0 = grip; w2.Part1 = barrel
+	status.Text = "На поясе: " .. item.name
 end
 
--- Основная функция: Сигнал в Collection + Выдача модели в руку
-local function spawnAndEquip(item)
+-- Подача сигнала добавления в Collection (ровно 1 шт.)
+local function addToCollection(item)
 	local colFolder = ReplicatedStorage:FindFirstChild("Collection")
 	local addItemRemote = colFolder and colFolder:FindFirstChild("AddItem")
 	local chatFolder = ReplicatedStorage:FindFirstChild("Chat")
@@ -200,15 +214,12 @@ local function spawnAndEquip(item)
 	if addItemRemote and typeof(firesignal) == "function" then
 		pcall(function() firesignal(addItemRemote.OnClientEvent, item.id) end)
 	end
-
 	if sysMsgRemote and typeof(firesignal) == "function" then
 		pcall(function()
 			firesignal(sysMsgRemote.OnClientEvent, "ааа " .. player.Name .. " получил " .. item.name .. "!")
 		end)
 	end
-
-	equipVisualModel(item)
-	status.Text = "В коллекции и в руке: " .. item.id
+	status.Text = "В Collection (1 шт.): " .. item.name
 end
 
 local function btn(t, y, c)
@@ -224,24 +235,16 @@ local function btn(t, y, c)
 	return b
 end
 
-btn("Spawn Item (Везде)", 224, Color3.fromRGB(0, 145, 100)).MouseButton1Click:Connect(function()
-	spawnAndEquip(selected)
+btn("Spawn Item (В Collection)", 214, Color3.fromRGB(0, 145, 100)).MouseButton1Click:Connect(function()
+	addToCollection(selected)
 end)
 
-btn("Spawn All (В коллекцию)", 254, Color3.fromRGB(65, 95, 200)).MouseButton1Click:Connect(function()
-	local colFolder = ReplicatedStorage:FindFirstChild("Collection")
-	local addItemRemote = colFolder and colFolder:FindFirstChild("AddItem")
-	if addItemRemote and typeof(firesignal) == "function" then
-		for _, w in ipairs(ITEMS) do
-			pcall(function() firesignal(addItemRemote.OnClientEvent, w.id) end)
-			task.wait(0.05)
-		end
-	end
-	status.Text = "Все добавлены в Collection!"
+btn("Equip на пояс (Сбоку)", 244, Color3.fromRGB(65, 95, 200)).MouseButton1Click:Connect(function()
+	attachToHip(selected)
 end)
 
-local flyBtn = btn("Полёт: ВЫКЛ", 288)
-local spdBtn = btn("Ускорение (50): ВЫКЛ", 318)
+local flyBtn = btn("Полёт: ВЫКЛ", 278)
+local spdBtn = btn("Ускорение (50): ВЫКЛ", 308)
 
 local ftr = Instance.new("TextLabel", frame)
 ftr.Size = UDim2.new(1, 0, 0, 22); ftr.Position = UDim2.new(0, 0, 1, -24); ftr.BackgroundTransparency = 1
@@ -255,12 +258,11 @@ flyBtn.MouseButton1Click:Connect(function()
 	local h = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
 	if h then h.PlatformStand = flying end; if r then r.Anchored = flying end
 end)
-
 spdBtn.MouseButton1Click:Connect(function()
-	fast = not fast
-	spdBtn.Text = fast and "Ускорение (50): ВКЛ" or "Ускорение (50): ВЫКЛ"
-	local h = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
-	if h then h.WalkSpeed = fast and 50 or 16 end
+fast = not fast
+spdBtn.Text = fast and "Ускорение (50): ВКЛ" or "Ускорение (50): ВЫКЛ"
+local h = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+if h then h.WalkSpeed = fast and 50 or 16 end
 end)
 RunService.RenderStepped:Connect(function(dt)
 if not flying then return end
