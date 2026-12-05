@@ -1,4 +1,4 @@
-local Players = game:GetService("Players")
+local Players = game:GetService("Playerlocal Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -26,7 +26,7 @@ Instance.new("UICorner", frame).CornerRadius = UDim.new(0, 10)
 local title = Instance.new("TextLabel", frame)
 title.Size = UDim2.new(1, 0, 0, 30)
 title.BackgroundColor3 = Color3.fromRGB(16, 16, 22)
-title.Text = "  Dima Menu | Holster & Spawn"
+title.Text = "  Dima Menu | Pure Signals"
 title.TextColor3 = Color3.new(1, 1, 1)
 title.TextXAlignment = Enum.TextXAlignment.Left
 title.Font = Enum.Font.SourceSansBold
@@ -66,16 +66,18 @@ minBtn.MouseButton1Click:Connect(function()
 end)
 
 local ITEMS = {
-	{ id = "G25", name = "Willow Gun Red", color = Color3.fromRGB(255, 65, 65) },
-	{ id = "G24", name = "Willow Gun Purple", color = Color3.fromRGB(185, 75, 255) },
-	{ id = "G23", name = "Willow Gun Green", color = Color3.fromRGB(70, 235, 110) },
-	{ id = "G22", name = "Willow Gun Blue", color = Color3.fromRGB(70, 175, 255) },
-	{ id = "G143", name = "AndroidRevolverPurple", color = Color3.fromRGB(190, 80, 255) },
-	{ id = "G144", name = "AndroidRevolverGreen", color = Color3.fromRGB(75, 240, 115) },
-	{ id = "G148", name = "Strife Gun White Gold", color = Color3.fromRGB(255, 215, 75) },
-	{ id = "G150", name = "Demon Revolver", color = Color3.fromRGB(235, 45, 45) },
-	{ id = "G99", name = "NebulaRevolverPink", color = Color3.fromRGB(255, 105, 200) },
-	{ id = "G77", name = "Void Crossbow", color = Color3.fromRGB(145, 60, 255) },
+	{ id = "G25", name = "Willow Gun Red" },
+	{ id = "G24", name = "Willow Gun Purple" },
+	{ id = "G23", name = "Willow Gun Green" },
+	{ id = "G22", name = "Willow Gun Blue" },
+	{ id = "G143", name = "AndroidRevolverPurple" },
+	{ id = "G144", name = "AndroidRevolverGreen" },
+	{ id = "G148", name = "Strife Gun White Gold" },
+	{ id = "G150", name = "Demon Revolver" },
+	{ id = "G99", name = "NebulaRevolverPink" },
+	{ id = "G77", name = "Void Crossbow" },
+	{ id = "G55", name = "Rainbow RVR" },
+	{ id = "G40", name = "ChromeGun" },
 }
 
 local selected = ITEMS[1]
@@ -103,8 +105,8 @@ for i, item in ipairs(ITEMS) do
 	b.Size = UDim2.new(1, -8, 0, 24)
 	b.Position = UDim2.new(0, 2, 0, (i - 1) * 26)
 	b.BackgroundColor3 = (i == 1) and Color3.fromRGB(0, 130, 90) or Color3.fromRGB(46, 46, 58)
-	b.Text = "  " .. item.name
-	b.TextColor3 = item.color
+	b.Text = "  " .. item.name .. " (" .. item.id .. ")"
+	b.TextColor3 = Color3.new(1, 1, 1)
 	b.TextXAlignment = Enum.TextXAlignment.Left
 	b.Font = Enum.Font.SourceSansBold
 	b.TextSize = 13
@@ -118,97 +120,40 @@ for i, item in ipairs(ITEMS) do
 	end)
 end
 
--- Крепим оружие на пояс (сбоку от персонажа) через HumanoidRootPart
-local function attachToHip(item)
-	local char = player.Character
-	local root = char and char:FindFirstChild("HumanoidRootPart")
-	if not char or not root then
-		status.Text = "Персонаж не найден!"
+-- 1. Родной сигнал добавления в Collection (ровно 1 шт.)
+local function signalAddItem(item)
+	local colFolder = ReplicatedStorage:FindFirstChild("Collection")
+	local addRemote = colFolder and colFolder:FindFirstChild("AddItem")
+	local chatFolder = ReplicatedStorage:FindFirstChild("Chat")
+	local sysMsg = chatFolder and chatFolder:FindFirstChild("Remotes") and chatFolder.Remotes:FindFirstChild("SendSystemMessage")
+
+	if addRemote and typeof(firesignal) == "function" then
+		pcall(function() firesignal(addRemote.OnClientEvent, item.id) end)
+	end
+	if sysMsg and typeof(firesignal) == "function" then
+		pcall(function()
+			firesignal(sysMsg.OnClientEvent, "ааа " .. player.Name .. " получил " .. item.name .. "!")
+		end)
+	end
+	status.Text = "Сигнал AddItem: " .. item.id
+end
+
+-- 2. Родной сигнал экипировки на пояс (Collection.EquipItem)
+local function signalEquipItem(item)
+	local colFolder = ReplicatedStorage:FindFirstChild("Collection")
+	local eqRemote = colFolder and colFolder:FindFirstChild("EquipItem")
+
+	if not eqRemote then
+		status.Text = "Не найден EquipItem!"
 		return
 	end
 
-	if char:FindFirstChild("DimaHolsterGun") then
-		char.DimaHolsterGun:Destroy()
+	-- Отправляем клиентский сигнал экипировки для нашего персонажа
+	if typeof(firesignal) == "function" then
+		pcall(function() firesignal(eqRemote.OnClientEvent, player, item.id) end)
+		pcall(function() firesignal(eqRemote.OnClientEvent, item.id) end)
 	end
-
-	local foundModel = nil
-	pcall(function()
-		local cleanName = item.name:gsub("%s+", ""):lower()
-		for _, v in ipairs(ReplicatedStorage:GetDescendants()) do
-			local n = v.Name:gsub("%s+", ""):lower()
-			if (n == cleanName or n == item.id:lower()) and (v:IsA("Model") or v:IsA("Tool") or v:IsA("MeshPart")) then
-				foundModel = v:Clone()
-				break
-			end
-		end
-	end)
-
-	local holsterFolder = Instance.new("Model")
-	holsterFolder.Name = "DimaHolsterGun"
-	holsterFolder.Parent = char
-
-	if foundModel then
-		local mainPart = foundModel:IsA("BasePart") and foundModel or (foundModel.PrimaryPart or foundModel:FindFirstChildWhichIsA("BasePart", true))
-		if mainPart then
-			foundModel.Parent = holsterFolder
-			local targetCF = root.CFrame * CFrame.new(1.2, -0.6, 0.1) * CFrame.Angles(math.rad(-75), math.rad(180), 0)
-			if foundModel:IsA("Model") then
-				foundModel:PivotTo(targetCF)
-			else
-				mainPart.CFrame = targetCF
-			end
-
-			for _, p in ipairs(holsterFolder:GetDescendants()) do
-				if p:IsA("BasePart") then
-					p.CanCollide = false
-					p.Anchored = false
-					p.Massless = true
-					local w = Instance.new("WeldConstraint", root)
-					w.Part0 = root
-					w.Part1 = p
-				end
-			end
-			status.Text = "На поясе (модель): " .. item.name
-			return
-		end
-	end
-
-	local grip = Instance.new("Part", holsterFolder)
-	grip.Size = Vector3.new(0.28, 0.75, 0.32)
-	grip.Color = Color3.fromRGB(25, 25, 30)
-	grip.CanCollide = false
-	grip.Massless = true
-	grip.CFrame = root.CFrame * CFrame.new(1.2, -0.6, 0.15) * CFrame.Angles(math.rad(25), 0, math.rad(-10))
-
-	local barrel = Instance.new("Part", holsterFolder)
-	barrel.Size = Vector3.new(0.26, 0.32, 1.35)
-	barrel.Color = item.color
-	barrel.Material = Enum.Material.Neon
-	barrel.CanCollide = false
-	barrel.Massless = true
-	barrel.CFrame = grip.CFrame * CFrame.new(0, 0.3, 0.4)
-
-	local w1 = Instance.new("WeldConstraint", root); w1.Part0 = root; w1.Part1 = grip
-	local w2 = Instance.new("WeldConstraint", grip); w2.Part0 = grip; w2.Part1 = barrel
-	status.Text = "На поясе: " .. item.name
-end
-
--- Подача сигнала добавления в Collection (ровно 1 шт.)
-local function addToCollection(item)
-	local colFolder = ReplicatedStorage:FindFirstChild("Collection")
-	local addItemRemote = colFolder and colFolder:FindFirstChild("AddItem")
-	local chatFolder = ReplicatedStorage:FindFirstChild("Chat")
-	local sysMsgRemote = chatFolder and chatFolder:FindFirstChild("Remotes") and chatFolder.Remotes:FindFirstChild("SendSystemMessage")
-
-	if addItemRemote and typeof(firesignal) == "function" then
-		pcall(function() firesignal(addItemRemote.OnClientEvent, item.id) end)
-	end
-	if sysMsgRemote and typeof(firesignal) == "function" then
-		pcall(function()
-			firesignal(sysMsgRemote.OnClientEvent, "ааа " .. player.Name .. " получил " .. item.name .. "!")
-		end)
-	end
-	status.Text = "В Collection (1 шт.): " .. item.name
+	status.Text = "Сигнал Equip: " .. item.id
 end
 
 local function btn(t, y, c)
@@ -225,11 +170,11 @@ local function btn(t, y, c)
 end
 
 btn("Spawn Item (В Collection)", 214, Color3.fromRGB(0, 145, 100)).MouseButton1Click:Connect(function()
-	addToCollection(selected)
+	signalAddItem(selected)
 end)
 
-btn("Equip на пояс (Сбоку)", 244, Color3.fromRGB(65, 95, 200)).MouseButton1Click:Connect(function()
-	attachToHip(selected)
+btn("Equip на пояс (Сигнал)", 244, Color3.fromRGB(65, 95, 200)).MouseButton1Click:Connect(function()
+	signalEquipItem(selected)
 end)
 
 local flyBtn = btn("Полёт: ВЫКЛ", 278)
@@ -261,6 +206,6 @@ RunService.RenderStepped:Connect(function(dt)
 	local h = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
 	if r and h and h.MoveDirection.Magnitude > 0 then
 		local p = r.Position + (camera.CFrame.LookVector * 50 * dt)
-r.CFrame = CFrame.new(p, p + camera.CFrame.LookVector)
-end
+		r.CFrame = CFrame.new(p, p + camera.CFrame.LookVector)
+	end
 end)
